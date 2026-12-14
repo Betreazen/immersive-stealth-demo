@@ -50,6 +50,31 @@ uv venv --seed --python 3.12 <data>\music-skill\.venv
 В игру попадают только готовые звуки, с записью происхождения рядом с файлом (`SOURCES.md` в папке)
 и в `docs/art/audio_licenses.md`.
 
+## Синтез речи для сравнения (С8)
+
+Решение владельца: три локальные модели и ElevenLabs, слепое сравнение. Кандидаты и лицензии —
+[tts_comparison.md](tts_comparison.md).
+
+**Отступление, одобренное оркестратором:** вместо одного окружения — три в одной папке `<data>\tts`.
+Зависимости несовместимы: `qwen-tts` 0.1.1 требует `transformers==4.57.3`, `chatterbox-tts` 0.1.7 —
+`transformers==5.2.0` и `torch==2.6.0`. Общий кэш uv (`<data>\tts\uv-cache`, жёсткие ссылки), поэтому
+PyTorch на диске не дублируется.
+
+| Окружение | Пакет | PyTorch | Веса (Hugging Face) | Лицензия |
+|---|---|---|---|---|
+| `<data>\tts\venv-qwen` | `qwen-tts==0.1.1` | 2.6.0 (CUDA 12.4) | `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`, `Qwen/Qwen3-TTS-Tokenizer-12Hz` | Apache-2.0 |
+| `<data>\tts\venv-voxcpm` | `voxcpm==2.0.3` | 2.8.0 (CUDA 12.8; нужен `torchcodec`) | `openbmb/VoxCPM2` | Apache-2.0 |
+| `<data>\tts\venv-chatterbox` | `chatterbox-tts==0.1.7` | 2.6.0 (CUDA 12.4) | `ResembleAI/chatterbox` | MIT |
+| — | ElevenLabs API, модель `eleven_v3` | — | готовые голоса premade: Callum, Liam, Daniel | тариф Creator, коммерческое использование разрешено |
+
+- Python 3.12.13 (uv), веса — `<data>\tts\hf` (`HF_HOME`), не больше 4 параллельных загрузок.
+- Точные версии пакетов — `<data>\tts\records\freeze-<окружение>.txt`, коммиты весов и лицензии по
+  тегам — `<data>\tts\records\weights.json` (заполняются установкой; сводка — ниже после установки).
+- Ключ ElevenLabs — только в пользовательской переменной окружения `ELEVENLABS_API_KEY`; скрипты
+  читают её из реестра и не печатают. В репозитории и документах ключа нет.
+- Скрипты сравнения и фразы — `<data>\tts\compare\` (вне репозитория); страница слепого прослушивания —
+  `<staging>/audio/tts_blind/` (вне git), ключ к ответам — `<data>\tts\compare\blind_key.json`.
+
 ## Журнал
 
 | Дата | Что |
