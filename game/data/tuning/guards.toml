@@ -1,0 +1,40 @@
+# Охрана. Архетип связывает профиль восприятия (perception.toml) и профиль поведения.
+# Сцена охранника выбирает архетип по имени.
+
+[archetypes.guard]
+perception = "guard"
+behaviour = "guard"
+
+[archetypes.noble]
+perception = "noble"
+behaviour = "noble"
+
+[behaviours.guard]
+patrol_speed = 1.5
+investigate_speed = 2.0
+search_speed = 3.2
+chase_speed = 5.8             # медленнее бега игрока: от погони можно уйти
+turn_speed_deg = 300.0
+reaction_delay = 0.9          # замирает и смотрит, прежде чем пойти проверять
+investigate_look_time = 4.0
+search_point_count = 4
+search_radius = 7.0
+search_point_wait = 1.6
+catch_distance = 1.4
+shout_cooldown = 6.0
+arrive_distance = 0.5
+
+[behaviours.noble]
+patrol_speed = 1.1
+investigate_speed = 1.4
+search_speed = 2.0
+chase_speed = 3.5
+turn_speed_deg = 200.0
+reaction_delay = 1.4
+investigate_look_time = 3.0
+search_point_count = 2
+search_radius = 4.0
+search_point_wait = 2.0
+catch_distance = 1.0
+shout_cooldown = 4.0
+arrive_distance = 0.5

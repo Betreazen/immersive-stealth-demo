@@ -1,0 +1,5 @@
+# Единые переводы строк LF во всех текстовых файлах (Godot и bash-скрипты ломаются от CRLF).
+* text=auto eol=lf
+*.dll binary
+*.so binary
+*.png binary

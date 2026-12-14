@@ -1,0 +1,10 @@
+keys,en,ru
+HUD_OBJECTIVE_ELIMINATE,Eliminate Overseer Graves on the mansion terrace,Устраните смотрителя Грейвза на террасе особняка
+HUD_OBJECTIVE_EXTRACT,Return to the extraction point at the south gate,Вернитесь к точке эвакуации у южных ворот
+HUD_PROMPT_TAKEDOWN,[F] Silent takedown,[F] Тихое убийство
+HUD_PROMPT_CLIMB,[Space / W] Climb up   [Ctrl] Let go,[Пробел / W] Подтянуться   [Ctrl] Отпустить
+HUD_MISSION_COMPLETE,Mission complete,Миссия выполнена
+HUD_MISSION_FAILED_CAUGHT,You were caught,Вас схватили
+HUD_RESTART_HINT,Press F9 to restart,"Нажмите F9, чтобы начать заново"
+HUD_FATAL_CONFIG,Game settings failed to load. See the log.,Не удалось загрузить настройки игры. Подробности в журнале.
+HUD_HELP,"WASD move · Shift run · Ctrl/C crouch (silent) · Space jump / climb · Hold RMB aim blink, release to blink · F takedown · Q/E lean · F3 debug · F5 reload tuning · F9 restart · Esc free mouse","WASD — движение · Shift — бег · Ctrl/C — присед (бесшумно) · Пробел — прыжок / забраться · Зажать ПКМ — прицел телепорта, отпустить — рывок · F — тихое убийство · Q/E — выглянуть · F3 — отладка · F5 — перечитать настройки · F9 — заново · Esc — освободить мышь"

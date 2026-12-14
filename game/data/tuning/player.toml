@@ -1,0 +1,37 @@
+# Игрок: тело, передвижение, камера и заметность.
+# Единицы: метры, секунды, градусы. Все поля обязательны: забытое поле — ошибка загрузки.
+
+[body]
+radius = 0.35                 # радиус капсулы
+stand_height = 1.8            # рост стоя
+crouch_height = 1.1           # рост в приседе
+stand_eye_height = 1.62       # высота глаз стоя
+crouch_eye_height = 0.95      # высота глаз в приседе
+stance_transition_time = 0.16 # время перехода между стойками
+
+[locomotion]
+walk_speed = 3.4
+run_speed = 6.6
+crouch_speed = 2.1
+ground_acceleration = 45.0    # м/с² разгон на земле
+ground_deceleration = 35.0    # м/с² торможение на земле
+air_acceleration = 6.0        # м/с² управление в воздухе
+jump_velocity = 4.6           # начальная вертикальная скорость прыжка
+max_fall_speed = 40.0
+
+[camera]
+fov_deg = 85.0
+mouse_sensitivity = 0.0022    # радиан на пиксель мыши
+pitch_limit_deg = 85.0
+lean_distance = 0.5           # смещение камеры при выглядывании
+lean_roll_deg = 10.0          # наклон камеры при выглядывании
+lean_speed = 10.0             # скорость сглаживания выглядывания, 1/с
+
+[exposure]
+# Множитель к скорости, с которой охранник замечает игрока.
+standing = 1.0
+crouching = 0.5
+running_bonus = 0.35
+hanging = 0.6
+traversing = 1.0              # во время рывка и подъёма на уступ
+locked = 1.0                  # во время тихого убийства

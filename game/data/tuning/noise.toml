@@ -1,0 +1,24 @@
+# Шум. Каждый шум — радиус слышимости в метрах.
+
+[propagation]
+occlusion_factor = 0.45       # стена между источником и слушателем сокращает радиус
+
+[footsteps]
+min_speed_ratio = 0.15        # медленнее этой доли скорости ходьбы — стоит, шагов нет
+walk_stride = 1.5             # длина шага, м
+run_stride = 2.1
+crouch_stride = 1.1
+walk_radius = 3.5
+run_radius = 12.0
+crouch_radius = 0.0           # присед бесшумен
+
+[landing]
+min_impact_speed = 6.5        # обычный прыжок не шумит, прыжок с высоты — шумит
+radius_per_impact_speed = 1.5
+max_radius = 15.0
+
+[events]
+takedown = 3.0
+blink_arrival = 1.5
+body_fall = 4.0
+shout = 28.0                  # крик тревоги охранника

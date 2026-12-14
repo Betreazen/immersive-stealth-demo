@@ -1,0 +1,34 @@
+# Способности и перемещение по уровню.
+
+[blink]
+max_range = 12.0
+min_range = 1.0
+cooldown = 0.5
+travel_time = 0.14            # длительность «рывка» камеры
+fov_kick_deg = 10.0
+ground_snap_distance = 1.0    # прицел в воздухе над полом ближе этого — встаёт на пол
+climb_allowance = 1.2         # насколько выше точки попадания в стену телепорт поднимет на уступ
+backoff_step = 0.25           # шаг отступа, если в точке не помещается тело
+max_backoff_steps = 16
+
+[ledge]
+floor_min_normal_y = 0.7      # поверхность — пол, если нормаль смотрит вверх хотя бы настолько
+inset = 0.45                  # насколько вглубь уступа встаёт игрок
+search_height = 2.6           # как высоко над точкой касания искать верх уступа
+hang_reach = 2.3              # максимальная высота края над ступнями для виса
+hang_drop = 1.9               # ступни ниже края в висе
+surface_skin = 0.02           # зазор при проверках размещения тела
+face_tolerance = 0.05         # грань под краем должна быть в той же плоскости, что и точка касания
+
+[mantle]
+forward_reach = 0.7
+min_height = 0.5              # ниже — просто перешагнуть или запрыгнуть
+max_height = 2.0
+duration = 0.32
+from_hang_duration = 0.45
+
+[takedown]
+max_distance = 1.7
+behind_half_angle_deg = 70.0
+duration = 1.1
+allowed_states = ["unaware", "suspicious"]

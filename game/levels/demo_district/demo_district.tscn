@@ -1,0 +1,564 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://levels/demo_district/level.gd" id="level"]
+[ext_resource type="Script" path="res://features/level_kit/block.gd" id="block"]
+[ext_resource type="PackedScene" path="res://features/guard/guard.tscn" id="guard"]
+[ext_resource type="Script" path="res://features/guard/patrol_route.gd" id="patrol_route"]
+[ext_resource type="Script" path="res://features/guard/patrol_point.gd" id="patrol_point"]
+[ext_resource type="Script" path="res://features/mission/extraction_zone.gd" id="extraction"]
+[ext_resource type="Material" path="res://materials/ground.tres" id="m_ground"]
+[ext_resource type="Material" path="res://materials/plaster_warm.tres" id="m_warm"]
+[ext_resource type="Material" path="res://materials/plaster_cold.tres" id="m_cold"]
+[ext_resource type="Material" path="res://materials/brick.tres" id="m_brick"]
+[ext_resource type="Material" path="res://materials/stone.tres" id="m_stone"]
+[ext_resource type="Material" path="res://materials/wood.tres" id="m_wood"]
+[ext_resource type="Material" path="res://materials/hedge.tres" id="m_hedge"]
+[ext_resource type="Material" path="res://materials/noble_coat.tres" id="m_noble"]
+[ext_resource type="Material" path="res://materials/beacon.tres" id="m_beacon"]
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 1
+background_color = Color(0.04, 0.05, 0.09, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.32, 0.37, 0.5, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.18, 0.21, 0.3, 1)
+fog_density = 0.012
+
+[sub_resource type="NavigationMesh" id="navmesh"]
+geometry_parsed_geometry_type = 1
+cell_size = 0.25
+cell_height = 0.25
+agent_height = 2.0
+agent_radius = 0.5
+agent_max_climb = 0.25
+
+[sub_resource type="BoxShape3D" id="extraction_shape"]
+size = Vector3(12, 3, 6)
+
+[sub_resource type="CylinderMesh" id="beacon_mesh"]
+top_radius = 0.12
+bottom_radius = 0.12
+height = 3.0
+
+[node name="DemoDistrict" type="Node3D" node_paths=PackedStringArray("player_spawn", "extraction_zone")]
+script = ExtResource("level")
+player_spawn = NodePath("PlayerSpawn")
+extraction_zone = NodePath("Extraction")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Moon" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.95, 0.55, 0)
+light_color = Color(0.62, 0.7, 0.95, 1)
+light_energy = 0.55
+shadow_enabled = true
+
+[node name="Navigation" type="NavigationRegion3D" parent="."]
+unique_name_in_owner = true
+navigation_mesh = SubResource("navmesh")
+
+[node name="Bounds" type="Node3D" parent="Navigation"]
+
+[node name="Ground" type="StaticBody3D" parent="Navigation/Bounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(90, 1, 100)
+material = ExtResource("m_ground")
+
+[node name="NorthEdge" type="StaticBody3D" parent="Navigation/Bounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -47)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(85, 8, 1)
+material = ExtResource("m_stone")
+
+[node name="SouthEdge" type="StaticBody3D" parent="Navigation/Bounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 47)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(85, 8, 1)
+material = ExtResource("m_stone")
+
+[node name="WestEdge" type="StaticBody3D" parent="Navigation/Bounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42, 0, 0)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1, 8, 95)
+material = ExtResource("m_stone")
+
+[node name="EastEdge" type="StaticBody3D" parent="Navigation/Bounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 0, 0)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1, 8, 95)
+material = ExtResource("m_stone")
+
+[node name="WestBlock" type="Node3D" parent="Navigation"]
+
+[node name="WestBackdrop" type="StaticBody3D" parent="Navigation/WestBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32.5, 0, 8)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(17, 10, 44)
+material = ExtResource("m_brick")
+
+[node name="RooftopB1" type="StaticBody3D" parent="Navigation/WestBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.5, 0, 18)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(15, 6, 16)
+material = ExtResource("m_warm")
+
+[node name="RooftopB2" type="StaticBody3D" parent="Navigation/WestBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.5, 0, -5)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(15, 7.5, 14)
+material = ExtResource("m_cold")
+
+[node name="Shed" type="StaticBody3D" parent="Navigation/WestBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, 20)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(3, 2.6, 4)
+material = ExtResource("m_wood")
+
+[node name="ShedCrate" type="StaticBody3D" parent="Navigation/WestBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.25, 0, 20)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1.5, 1.2, 1.5)
+material = ExtResource("m_wood")
+
+[node name="EastBlock" type="Node3D" parent="Navigation"]
+
+[node name="HouseB4" type="StaticBody3D" parent="Navigation/EastBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.5, 0, 19)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(15, 5, 22)
+material = ExtResource("m_brick")
+
+[node name="HouseB5" type="StaticBody3D" parent="Navigation/EastBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.5, 0, -5)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(15, 5, 18)
+material = ExtResource("m_warm")
+
+[node name="EastBackdrop" type="StaticBody3D" parent="Navigation/EastBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.5, 0, 13)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(9, 9, 54)
+material = ExtResource("m_cold")
+
+[node name="LaneCrateA" type="StaticBody3D" parent="Navigation/EastBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, 12)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1.5, 1.2, 1.5)
+material = ExtResource("m_wood")
+
+[node name="LaneCrateB" type="StaticBody3D" parent="Navigation/EastBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29.5, 0, -4)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(2, 1.2, 1.5)
+material = ExtResource("m_wood")
+
+[node name="LaneCrateC" type="StaticBody3D" parent="Navigation/EastBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, -22)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1.5, 1.2, 1.5)
+material = ExtResource("m_wood")
+
+[node name="LaneCrateD" type="StaticBody3D" parent="Navigation/EastBlock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.5, 0, -33)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1.5, 1.2, 3)
+material = ExtResource("m_wood")
+
+[node name="Street" type="Node3D" parent="Navigation"]
+
+[node name="CrateC1" type="StaticBody3D" parent="Navigation/Street"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, 24)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1.5, 1.2, 1.5)
+material = ExtResource("m_wood")
+
+[node name="CrateC2" type="StaticBody3D" parent="Navigation/Street"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 12)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(2, 1.2, 1.5)
+material = ExtResource("m_wood")
+
+[node name="Cart" type="StaticBody3D" parent="Navigation/Street"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, 0)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(2.5, 1.4, 4)
+material = ExtResource("m_wood")
+
+[node name="CrateC4" type="StaticBody3D" parent="Navigation/Street"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, -8)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1.5, 1.2, 1.5)
+material = ExtResource("m_wood")
+
+[node name="LowWall" type="StaticBody3D" parent="Navigation/Street"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -12)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(4, 1.2, 0.6)
+material = ExtResource("m_stone")
+
+[node name="LampPostA" type="StaticBody3D" parent="Navigation/Street"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, 30)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(0.2, 3.6, 0.2)
+material = ExtResource("m_stone")
+
+[node name="LampPostB" type="StaticBody3D" parent="Navigation/Street"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0, 6)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(0.2, 3.6, 0.2)
+material = ExtResource("m_stone")
+
+[node name="LampPostC" type="StaticBody3D" parent="Navigation/Street"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, -10)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(0.2, 3.6, 0.2)
+material = ExtResource("m_stone")
+
+[node name="Compound" type="Node3D" parent="Navigation"]
+
+[node name="WallSouthWest" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22, 0, -16.5)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(39, 4.5, 1)
+material = ExtResource("m_stone")
+
+[node name="WallSouthEast" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.25, 0, -16.5)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(23.5, 4.5, 1)
+material = ExtResource("m_stone")
+
+[node name="WallEastNorth" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 0, -38.5)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1, 4.5, 17)
+material = ExtResource("m_stone")
+
+[node name="WallEastSouth" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 0, -22.5)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1, 4.5, 11)
+material = ExtResource("m_stone")
+
+[node name="CrawlLintel" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 1.3, -29)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1, 3.2, 2)
+material = ExtResource("m_stone")
+
+[node name="Mansion" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -38)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(24, 9, 12)
+material = ExtResource("m_warm")
+
+[node name="Terrace" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -30.25)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(12, 4.1, 3.5)
+material = ExtResource("m_stone")
+
+[node name="TerraceCrateLow" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 0, -26.25)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1.5, 1.2, 1.5)
+material = ExtResource("m_wood")
+
+[node name="TerraceCrateHigh" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 0, -27.75)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1.5, 2.4, 1.5)
+material = ExtResource("m_wood")
+
+[node name="Fountain" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -23)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(3, 1, 3)
+material = ExtResource("m_stone")
+
+[node name="HedgeWest" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, -23)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1, 1.2, 6)
+material = ExtResource("m_hedge")
+
+[node name="HedgeEast" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -23)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(1, 1.2, 6)
+material = ExtResource("m_hedge")
+
+[node name="CourtyardCrates" type="StaticBody3D" parent="Navigation/Compound"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -19)
+collision_mask = 0
+script = ExtResource("block")
+size = Vector3(2, 1.2, 1.5)
+material = ExtResource("m_wood")
+
+[node name="Lamps" type="Node3D" parent="."]
+
+[node name="StreetLampA" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 3.7, 30)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 1.8
+shadow_enabled = true
+omni_range = 12.0
+
+[node name="StreetLampB" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 3.7, 6)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 1.8
+shadow_enabled = false
+omni_range = 12.0
+
+[node name="StreetLampC" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 3.7, -10)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 1.8
+shadow_enabled = true
+omni_range = 12.0
+
+[node name="GateLamp" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.8, -15.6)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 1.8
+shadow_enabled = false
+omni_range = 12.0
+
+[node name="CourtyardLampW" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 3, -21)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 1.8
+shadow_enabled = false
+omni_range = 12.0
+
+[node name="CourtyardLampE" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 3, -21)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 1.8
+shadow_enabled = false
+omni_range = 12.0
+
+[node name="TerraceLamp" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -31)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 1.8
+shadow_enabled = true
+omni_range = 12.0
+
+[node name="LaneLamp" type="OmniLight3D" parent="Lamps"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 3, 2)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 1.8
+shadow_enabled = false
+omni_range = 12.0
+
+[node name="Actors" type="Node3D" parent="."]
+unique_name_in_owner = true
+
+[node name="Routes" type="Node3D" parent="Actors"]
+
+[node name="GateOutside" type="Node3D" parent="Actors/Routes"]
+script = ExtResource("patrol_route")
+
+[node name="A" type="Marker3D" parent="Actors/Routes/GateOutside"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -13)
+script = ExtResource("patrol_point")
+wait_seconds = 4.0
+
+[node name="B" type="Marker3D" parent="Actors/Routes/GateOutside"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -13)
+script = ExtResource("patrol_point")
+wait_seconds = 4.0
+
+[node name="GateInside" type="Node3D" parent="Actors/Routes"]
+script = ExtResource("patrol_route")
+
+[node name="A" type="Marker3D" parent="Actors/Routes/GateInside"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -19)
+script = ExtResource("patrol_point")
+wait_seconds = 5.0
+
+[node name="B" type="Marker3D" parent="Actors/Routes/GateInside"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, -21)
+script = ExtResource("patrol_point")
+wait_seconds = 3.0
+
+[node name="Courtyard" type="Node3D" parent="Actors/Routes"]
+script = ExtResource("patrol_route")
+
+[node name="A" type="Marker3D" parent="Actors/Routes/Courtyard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, -26)
+script = ExtResource("patrol_point")
+wait_seconds = 2.0
+
+[node name="B" type="Marker3D" parent="Actors/Routes/Courtyard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0, -26)
+script = ExtResource("patrol_point")
+wait_seconds = 2.0
+
+[node name="C" type="Marker3D" parent="Actors/Routes/Courtyard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0, -20)
+script = ExtResource("patrol_point")
+wait_seconds = 1.0
+
+[node name="D" type="Marker3D" parent="Actors/Routes/Courtyard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, -20)
+script = ExtResource("patrol_point")
+wait_seconds = 1.0
+
+[node name="Rooftop" type="Node3D" parent="Actors/Routes"]
+script = ExtResource("patrol_route")
+
+[node name="A" type="Marker3D" parent="Actors/Routes/Rooftop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 7.5, -9)
+script = ExtResource("patrol_point")
+wait_seconds = 3.0
+
+[node name="B" type="Marker3D" parent="Actors/Routes/Rooftop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 7.5, -9)
+script = ExtResource("patrol_point")
+wait_seconds = 3.0
+
+[node name="C" type="Marker3D" parent="Actors/Routes/Rooftop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 7.5, 0)
+script = ExtResource("patrol_point")
+wait_seconds = 2.0
+
+[node name="D" type="Marker3D" parent="Actors/Routes/Rooftop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 7.5, 0)
+script = ExtResource("patrol_point")
+wait_seconds = 2.0
+
+[node name="Lane" type="Node3D" parent="Actors/Routes"]
+script = ExtResource("patrol_route")
+
+[node name="A" type="Marker3D" parent="Actors/Routes/Lane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, 25)
+script = ExtResource("patrol_point")
+wait_seconds = 3.0
+
+[node name="B" type="Marker3D" parent="Actors/Routes/Lane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, -10)
+script = ExtResource("patrol_point")
+wait_seconds = 2.0
+
+[node name="C" type="Marker3D" parent="Actors/Routes/Lane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0, -38)
+script = ExtResource("patrol_point")
+wait_seconds = 4.0
+
+[node name="D" type="Marker3D" parent="Actors/Routes/Lane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, -10)
+script = ExtResource("patrol_point")
+wait_seconds = 2.0
+
+[node name="Terrace" type="Node3D" parent="Actors/Routes"]
+script = ExtResource("patrol_route")
+
+[node name="A" type="Marker3D" parent="Actors/Routes/Terrace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 4.1, -30.5)
+script = ExtResource("patrol_point")
+wait_seconds = 6.0
+
+[node name="B" type="Marker3D" parent="Actors/Routes/Terrace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 4.1, -30.5)
+script = ExtResource("patrol_point")
+wait_seconds = 6.0
+
+[node name="GateGuardOutside" parent="Actors" node_paths=PackedStringArray("patrol_route") instance=ExtResource("guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -13)
+patrol_route = NodePath("../Routes/GateOutside")
+
+[node name="GateGuardInside" parent="Actors" node_paths=PackedStringArray("patrol_route") instance=ExtResource("guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -19)
+patrol_route = NodePath("../Routes/GateInside")
+
+[node name="CourtyardGuard" parent="Actors" node_paths=PackedStringArray("patrol_route") instance=ExtResource("guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, -26)
+patrol_route = NodePath("../Routes/Courtyard")
+
+[node name="RooftopGuard" parent="Actors" node_paths=PackedStringArray("patrol_route") instance=ExtResource("guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 7.5, -9)
+patrol_route = NodePath("../Routes/Rooftop")
+
+[node name="LaneGuard" parent="Actors" node_paths=PackedStringArray("patrol_route") instance=ExtResource("guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, 25)
+patrol_route = NodePath("../Routes/Lane")
+
+[node name="OverseerGraves" parent="Actors" node_paths=PackedStringArray("patrol_route") instance=ExtResource("guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 4.1, -30.5)
+patrol_route = NodePath("../Routes/Terrace")
+archetype = &"noble"
+coat = ExtResource("m_noble")
+is_mission_target = true
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 37)
+
+[node name="Extraction" type="Area3D" parent="." node_paths=PackedStringArray("beacon")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 41)
+collision_layer = 16
+collision_mask = 2
+monitorable = false
+script = ExtResource("extraction")
+beacon = NodePath("Beacon")
+
+[node name="Shape" type="CollisionShape3D" parent="Extraction"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+shape = SubResource("extraction_shape")
+
+[node name="Beacon" type="Node3D" parent="Extraction"]
+
+[node name="Pillar" type="MeshInstance3D" parent="Extraction/Beacon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+mesh = SubResource("beacon_mesh")
+material_override = ExtResource("m_beacon")
+
+[node name="Light" type="OmniLight3D" parent="Extraction/Beacon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+light_color = Color(1, 0.8, 0.45, 1)
+light_energy = 2.5
+omni_range = 9.0
