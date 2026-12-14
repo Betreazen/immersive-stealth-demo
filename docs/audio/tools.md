@@ -45,7 +45,7 @@ uv venv --seed --python 3.12 <data>\music-skill\.venv
 | Источник | набор FSD50K (CC0-записи), отбор скилла `sound-effects` v0.5.0: `sfx.py samples --download-fsd50k` |
 | Где | данные `<data>\sfx-skill\fsd50k-data`, библиотека `<data>\sfx-skill\library` (не путь по умолчанию: команды скилла запускать с `--library <data>\sfx-skill\library` или с переменной `SFX_SKILL_LIBRARY`) |
 | Как | под `<pc-lock>\heavy.lock` (сессия `game-engine-sound`), в один поток |
-| Состояние | см. журнал ниже |
+| Состояние | **готово** 2026-12-14: 3 пакета `fsd50k-cc0-01..03` (2,87 ГБ) сверены по SHA-256, импортировано 6 718 записей (только CC0), библиотека ≈ 4,3 ГБ |
 
 В игру попадают только готовые звуки, с записью происхождения рядом с файлом (`SOURCES.md` в папке)
 и в `docs/art/audio_licenses.md`.
@@ -55,3 +55,4 @@ uv venv --seed --python 3.12 <data>\music-skill\.venv
 | Дата | Что |
 |---|---|
 | 2026-12-14 | Установлены `music-production` v0.15.0 и Surge XT 1.3.4 (сумма сверена); запущена загрузка FSD50K |
+| 2026-12-14 | FSD50K импортирован: 6 718 CC0-записей в <data>\sfx-skill\library |
