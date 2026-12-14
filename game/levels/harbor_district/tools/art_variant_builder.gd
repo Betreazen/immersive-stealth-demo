@@ -15,6 +15,7 @@ extends RefCounted
 
 const Layout := preload("res://levels/harbor_district/tools/harbor_layout.gd")
 const Lighting := preload("res://levels/harbor_district/tools/harbor_lighting.gd")
+const KitOriginalDresser := preload("res://levels/harbor_district/tools/kit_original_dresser.gd")
 
 const ART := "res://levels/harbor_district/art/"
 const MESHES := ART + "meshes/"
@@ -37,11 +38,14 @@ const VARIANTS: Array[Array] = [
 	["polyhaven_apartments", "D · Poly Haven: доходный дом", true],
 	["polyhaven_mix", "E · Poly Haven: смесь + металл", true],
 	["polyhaven_higgsfield", "G · E + ИИ-пропы Higgsfield", true],
+	["kit_original", "F · наш кит kit_original (Blender)", true],
 ]
 ## Вариант G — это вариант E плюс сгенерированные пропы: фасады строятся тем же кодом и тем же
 ## зерном случайности, что и у E, поэтому совпадают с ним деталь в деталь.
 const HIGGSFIELD_VARIANT := "polyhaven_higgsfield"
 const HIGGSFIELD_BASE := "polyhaven_mix"
+## Вариант F — наш оригинальный фасадный кит (kit_original_dresser.gd, docs/art/facade_kit.md).
+const KIT_ORIGINAL_VARIANT := "kit_original"
 
 ## Пропы варианта G: [ассет, точка основания, поворот вокруг вертикали в градусах]. Только визуал
 ## без коллизии. Стоят у стен и кромок вне маршрутов, линий рывков и кромок забирания
@@ -70,6 +74,8 @@ const MEGAKIT_MODULE := 2.0
 const MAX_OUTWARD := 0.25
 const SHELL_INSET := 0.32
 const MEGAKIT_SHELL_INSET := 0.42
+## «Шапка» оболочки утоплена под одетыми гранями на 2 см: за плоскостью стены, перед телом карниза.
+const CAP_INSET := 0.02
 ## Внешняя плоскость стены MegaKit лежит на local z = 0.09: ставим её на 2 см перед гранью.
 const MEGAKIT_FACE_OFFSET := 0.07
 const LIT_BY_KIND := {&"house": 0.35, &"warehouse": 0.15}
@@ -127,6 +133,7 @@ func _build_variant(id: String, title: String, hides_blocks: bool) -> String:
 	_root.name = id.to_pascal_case()
 	_root.set(&"display_name", title)
 	_root.set(&"hides_replaceable_blocks", hides_blocks)
+	var kit_original: KitOriginalDresser = KitOriginalDresser.new(_rng, _lit_glass, _put, _is_lit) if id == KIT_ORIGINAL_VARIANT else null
 	for building in Layout.BUILDINGS:
 		var group := _group(_root, building["name"] as String)
 		_pieces = {}
@@ -139,6 +146,9 @@ func _build_variant(id: String, title: String, hides_blocks: bool) -> String:
 				_dress_polyhaven(building, group, FACTORY)
 			"polyhaven_apartments":
 				_dress_polyhaven(building, group, APARTMENTS)
+			KIT_ORIGINAL_VARIANT:
+				_shell(building, group, KitOriginalDresser.SHELL_INSET, KitOriginalDresser.cap_height(building))
+				kit_original.dress(building)
 			_:
 				_dress_polyhaven(building, group, FACTORY if building["kind"] == &"warehouse" else APARTMENTS)
 				_dress_metalwork(building)
@@ -147,6 +157,8 @@ func _build_variant(id: String, title: String, hides_blocks: bool) -> String:
 		_mix_landmarks()
 	if id == HIGGSFIELD_VARIANT:
 		_higgsfield_props()
+	if id == KIT_ORIGINAL_VARIANT:
+		_door_lantern(_group(_root, "Landmarks"))
 	var path := ART + id + ".tscn"
 	var packed := PackedScene.new()
 	packed.pack(_root)
@@ -360,13 +372,17 @@ func _mix_landmarks() -> void:
 		_scene(extras, V2 + "water_manhole_cover/water_manhole_cover_2k.gltf", spot, 0.0)
 	_scene(extras, V2 + "large_castle_door/large_castle_door_2k.gltf", Vector3(0, 4.5, -47.9), 0.0)
 	_scene(extras, V2 + "large_castle_door/large_castle_door_2k.gltf", Vector3(20.5, 0, -47.9), 0.0)
-	# Фонарь у двери особняка: только светящееся стекло, свет на террасу даёт уровень.
+	_door_lantern(extras)
+
+
+## Фонарь у двери особняка (E, G, F): только светящееся стекло, свет на террасу даёт уровень.
+func _door_lantern(parent: Node3D) -> void:
 	var lantern := PropFixture.new()
 	lantern.name = "DoorLantern"
 	lantern.position = Vector3(1.4, 6.2, -47.85)
 	lantern.model = _cached_scene(V2 + "Lantern_01/Lantern_01_2k.gltf")
 	lantern.surface_materials = {"glass": _materials[&"lamp_glass"]}
-	_add(extras, lantern)
+	_add(parent, lantern)
 
 
 ## Вариант G: наши ИИ-пропы (Higgsfield) поверх оформления E. Модели уже в метрах, +Y вверх,
@@ -390,7 +406,9 @@ func _higgsfield_props() -> void:
 # --- Общие части: оболочка, сетка, кровли ---------------------------------------------------------
 
 ## Оболочка здания: коробка с PBR-материалом, утопленная под одетыми гранями на `inset`.
-func _shell(building: Dictionary, group: Node3D, inset: float) -> void:
+## `cap` > 0: верхние `cap` метров — отдельная «шапка» почти во всю коробку (утоплена на CAP_INSET),
+## чтобы плоская кровля доходила до карниза, стоящего вровень с ней.
+func _shell(building: Dictionary, group: Node3D, inset: float, cap: float = 0.0) -> void:
 	var low: Vector3 = building["low"]
 	var high: Vector3 = building["high"]
 	for side: String in building["sides"]:
@@ -403,14 +421,28 @@ func _shell(building: Dictionary, group: Node3D, inset: float) -> void:
 			high.z -= inset
 		else:
 			low.z += inset
-	var shell := MeshInstance3D.new()
-	shell.name = "Shell"
+	var material := _materials[building["material"] as StringName]
+	_box_node(group, "Shell", low, high - Vector3(0, cap, 0), material)
+	if cap > 0.0:
+		var cap_low: Vector3 = building["low"]
+		var cap_high: Vector3 = building["high"]
+		for side: String in building["sides"]:
+			var normal := Layout.side_normal(side)
+			cap_low -= normal.min(Vector3.ZERO) * CAP_INSET
+			cap_high -= normal.max(Vector3.ZERO) * CAP_INSET
+		cap_low.y = cap_high.y - cap
+		_box_node(group, "Cap", cap_low, cap_high, material)
+
+
+func _box_node(group: Node3D, node_name: String, low: Vector3, high: Vector3, material: Material) -> void:
+	var node := MeshInstance3D.new()
+	node.name = node_name
 	var box := BoxMesh.new()
 	box.size = high - low
-	shell.mesh = box
-	shell.material_override = _materials[building["material"] as StringName]
-	shell.position = (low + high) * 0.5
-	_add(group, shell)
+	node.mesh = box
+	node.material_override = material
+	node.position = (low + high) * 0.5
+	_add(group, node)
 
 
 ## Обходит грань клетками сетки кита и вызывает `place` с данными клетки.
