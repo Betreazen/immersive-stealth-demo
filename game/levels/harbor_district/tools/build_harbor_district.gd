@@ -1,9 +1,8 @@
 extends SceneTree
 ## Генератор уровня «Солёная гавань»: собирает harbor_district.tscn и его материалы.
 ##
-## Запуск (после импорта ассетов): godot --path game -s res://levels/harbor_district/tools/build_harbor_district.gd
-## Нужен настоящий рендер, не --headless: данные MultiMesh фасадов хранит RenderingServer, и без
-## GPU они не попадут в файл сцены (на секунду откроется окно).
+## Запуск (после импорта ассетов): godot --headless --path game -s res://levels/harbor_district/tools/build_harbor_district.gd
+## Заодно пересобираются сцены вариантов оформления (art_variant_builder.gd, levels/harbor_district/art/).
 ##
 ## Геймплейная геометрия — только коробки Block (по ним запекается навмесь и работают телепорт,
 ## уступы и лаз). Модели Quaternius и Poly Haven ставятся поверх как оформление, без коллизий.
@@ -18,14 +17,11 @@ const KIT := THIRD_PARTY + "quaternius/medieval_village_megakit/glTF/"
 const PROPS := THIRD_PARTY + "quaternius/fantasy_props_megakit/glTF/"
 const POLY := THIRD_PARTY + "polyhaven/"
 const BLOCK_SCRIPT := "res://features/level_kit/block.gd"
+const ArtVariantBuilder := preload("res://levels/harbor_district/tools/art_variant_builder.gd")
+const Layout := preload("res://levels/harbor_district/tools/harbor_layout.gd")
+## Вариант оформления по умолчанию: E (Poly Haven, смесь).
+const DEFAULT_ART_VARIANT := 4
 
-## Фасады: высота этажа и шаг окон, м. Окна, подоконники, карнизы — простые острые формы поверх
-## коробок; архитектурные модули MegaKit не используются (слишком «пластилиновые» для стиля).
-const FLOOR_HEIGHT := 3.0
-const WINDOW_SPACING := 2.6
-const WINDOW_SIZE := Vector2(1.0, 1.9)
-## Окно стоит на 3 см перед гранью коробки, обрамление выступает на 12 см.
-const PANE_OFFSET := 0.03
 
 const WARM := Color(1.0, 0.62, 0.32)
 const COLD := Color(0.58, 0.66, 0.92)
@@ -41,19 +37,14 @@ var _block_script: Script
 var _materials: Dictionary[StringName, Material] = {}
 var _scenes: Dictionary[String, PackedScene] = {}
 var _rng := RandomNumberGenerator.new()
-var _window_quad: QuadMesh
-var _unit_box: BoxMesh
 var _glow_sphere: SphereMesh
 
 
 func _initialize() -> void:
-	if DisplayServer.get_name() == "headless":
-		push_error("Генератор запускается без --headless: иначе окна фасадов (MultiMesh) не сохранятся")
-		quit(1)
-		return
 	_rng.seed = 1867
 	_block_script = load(BLOCK_SCRIPT)
 	_build_materials()
+	var variants := ArtVariantBuilder.new(_materials).build_all()
 	_build_root()
 	_build_ground()
 	_build_canal_and_harbor()
@@ -65,6 +56,7 @@ func _initialize() -> void:
 	_build_lamps()
 	_build_actors()
 	_build_mission_points()
+	_build_art_switcher(variants)
 	var packed := PackedScene.new()
 	var error := packed.pack(_root)
 	if error == OK:
@@ -89,6 +81,7 @@ func _build_materials() -> void:
 	_block_material(shader, &"planks", "weathered_planks", "weathered_planks", Color(0.7, 0.62, 0.55), Color(0.7, 0.62, 0.55), 2.0, 2.0, 0.3)
 	_block_material(shader, &"hull", "weathered_planks", "weathered_planks", Color(0.32, 0.27, 0.24), Color(0.38, 0.33, 0.29), 2.0, 2.0, 0.2)
 	_block_material(shader, &"rust", "rusty_metal_02", "rusty_metal_02", Color(0.6, 0.5, 0.45), Color(0.6, 0.5, 0.45), 2.0, 2.0, 0.1)
+	_block_material(shader, &"roof_metal", "metal_grate_rusty", "rusty_painted_metal", Color(0.45, 0.42, 0.4), Color(0.55, 0.52, 0.5), 2.0, 3.0, 0.4)
 	_triplanar_material(&"hedge", "Grass005", Color(0.32, 0.42, 0.3), 1.5)
 	_triplanar_material(&"lawn", "Grass005", Color(0.45, 0.52, 0.4), 3.0)
 	_emissive_material(&"window_lit", Color(0.95, 0.58, 0.28), 0.9)
@@ -101,9 +94,6 @@ func _build_materials() -> void:
 	_build_water_material()
 	_build_painterly_material()
 	_materials[&"beacon"] = load("res://materials/beacon.tres")
-	_window_quad = QuadMesh.new()
-	_window_quad.size = WINDOW_SIZE
-	_unit_box = BoxMesh.new()
 	_glow_sphere = SphereMesh.new()
 	_glow_sphere.radius = 0.12
 	_glow_sphere.height = 0.24
@@ -129,14 +119,13 @@ func _block_material(shader: Shader, id: StringName, side: String, top: String, 
 
 ## Пути к diff / nor_gl / arm текстуры Poly Haven в любом из скачанных разрешений.
 func _polyhaven_files(texture_id: String) -> PackedStringArray:
-	var directory := POLY + "textures/" + texture_id + "/"
 	var result := PackedStringArray()
 	for kind: String in ["diff", "nor_gl", "arm"]:
-		for resolution: String in ["2k", "1k"]:
-			var path := "%s%s_%s_%s.jpg" % [directory, texture_id, kind, resolution]
-			if ResourceLoader.exists(path):
-				result.append(path)
-				break
+		for directory: String in [POLY + "textures/", THIRD_PARTY + "polyhaven_v2/textures/"]:
+			for resolution: String in ["2k", "1k"]:
+				var path := "%s%s/%s_%s_%s.jpg" % [directory, texture_id, texture_id, kind, resolution]
+				if ResourceLoader.exists(path) and result.size() < ["diff", "nor_gl", "arm"].find(kind) + 1:
+					result.append(path)
 	assert(result.size() == 3, "нет текстур " + texture_id)
 	return result
 
@@ -333,9 +322,6 @@ func _build_ground() -> void:
 	_box(backdrop, "CanalHouses4", Vector3(-49, 0, -63), Vector3(-35, 12, -42), &"brick")
 	_box(backdrop, "EastWarehouses", Vector3(31, 0, -63), Vector3(41, 12, 30), &"brick")
 	_box(backdrop, "NorthCliff", Vector3(-35, 0, -63), Vector3(31, 16, -60.5), &"stone")
-	_facade("CanalHouses1/Canal", Vector3(-35, 0, 36), Vector3(-35, 0, 14), Vector3.RIGHT, 0.0, 3, 9.0, &"stone", 0.3, 3)
-	_facade("CanalHouses2/Canal", Vector3(-35, 0, 14), Vector3(-35, 0, -10), Vector3.RIGHT, 0.0, 2, 12.0, &"brick", 0.25, 4)
-	_facade("EastWarehouses/Alley", Vector3(31, 0, 30), Vector3(31, 0, -2), Vector3.LEFT, 0.0, 2, 12.0, &"stone", 0.15, 5)
 
 	# Газоны двора — только вид, без коллизии.
 	_plane("LawnWest", Vector3(-11, 0.015, -42), Vector3(-3, 0.015, -38), &"lawn")
@@ -389,12 +375,6 @@ func _build_west_row() -> void:
 	_box(row, "ChandlerShop", Vector3(-22, 0, 16), Vector3(-8, 6, 30), &"brick")
 	_box(row, "Tenement", Vector3(-22, 0, -4), Vector3(-8, 9, 12), &"plaster")
 	_box(row, "Tavern", Vector3(-22, 0, -14), Vector3(-8, 6, -8), &"patch")
-	_facade("ChandlerShop/Street", Vector3(-8, 0, 30), Vector3(-8, 0, 16), Vector3.RIGHT, 0.0, 2, 6.0, &"stone", 0.4, 3)
-	_facade("ChandlerShop/Harbor", Vector3(-22, 0, 30), Vector3(-8, 0, 30), Vector3.BACK, 0.0, 2, 6.0, &"stone", 0.35, 3)
-	_facade("Tenement/Street", Vector3(-8, 0, 12), Vector3(-8, 0, -4), Vector3.RIGHT, 0.0, 3, 9.0, &"brick", 0.45, 4)
-	_facade("Tenement/Quay", Vector3(-22, 0, -4), Vector3(-22, 0, 12), Vector3.LEFT, 0.0, 3, 9.0, &"brick", 0.3, 4)
-	_facade("Tavern/Street", Vector3(-8, 0, -8), Vector3(-8, 0, -14), Vector3.RIGHT, 0.0, 2, 6.0, &"stone", 0.7, 2)
-	_facade("Tavern/Plaza", Vector3(-8, 0, -14), Vector3(-22, 0, -14), Vector3.FORWARD, 0.0, 2, 6.0, &"stone", 0.6, 3)
 	_chimney(row, Vector3(-19, 9, 8))
 	_chimney(row, Vector3(-12, 9, -1))
 	_chimney(row, Vector3(-20, 6, 26))
@@ -408,12 +388,6 @@ func _build_warehouses() -> void:
 	var east := _group(_navigation, "Warehouses")
 	_box(east, "FishWarehouse", Vector3(8, 0, 16), Vector3(26, 6, 30), &"brick")
 	_box(east, "BondedWarehouse", Vector3(8, 0, -17), Vector3(26, 9, 8), &"brick")
-	_facade("FishWarehouse/Street", Vector3(8, 0, 16), Vector3(8, 0, 30), Vector3.LEFT, 0.0, 2, 6.0, &"stone", 0.3, 3)
-	_facade("FishWarehouse/Harbor", Vector3(8, 0, 30), Vector3(26, 0, 30), Vector3.BACK, 0.0, 2, 6.0, &"stone", 0.25, 4)
-	_facade("FishWarehouse/Yard", Vector3(26, 0, 16), Vector3(8, 0, 16), Vector3.FORWARD, 0.0, 2, 6.0, &"stone", 0.2, 4)
-	_facade("BondedWarehouse/Street", Vector3(8, 0, -17), Vector3(8, 0, 8), Vector3.LEFT, 0.0, 3, 9.0, &"stone", 0.25, 4)
-	_facade("BondedWarehouse/Yard", Vector3(8, 0, 8), Vector3(26, 0, 8), Vector3.BACK, 0.0, 3, 9.0, &"stone", 0.2, 4)
-	_facade("BondedWarehouse/Plaza", Vector3(26, 0, -17), Vector3(8, 0, -17), Vector3.FORWARD, 0.0, 3, 9.0, &"stone", 0.3, 4)
 	# Крыша таможенного склада: дымоходы и световые фонари — укрытия от дозорного на крыше.
 	_chimney(east, Vector3(17, 9, -4))
 	_chimney(east, Vector3(24.5, 9, -15.5))
@@ -479,8 +453,6 @@ func _build_compound() -> void:
 	_box(compound, "MansionPodium", Vector3(-13, 0, -60), Vector3(13, 4.5, -48), &"stone")
 	_box(compound, "Mansion", Vector3(-13, 4.5, -60), Vector3(13, 10.5, -48), &"plaster")
 	_box(compound, "ClockTower", Vector3(-2.5, 10.5, -57), Vector3(2.5, 19, -52), &"brick")
-	_facade("Mansion/Front", Vector3(-13, 0, -48), Vector3(13, 0, -48), Vector3.BACK, 4.5, 2, 10.5, &"brick", 0.75, 0)
-	_facade("Mansion/West", Vector3(-13, 0, -48), Vector3(-13, 0, -60), Vector3.LEFT, 4.5, 2, 10.5, &"brick", 0.5, 0)
 	_clock_face(Vector3(0, 16.2, -51.95))
 	_chimney(compound, Vector3(-9, 10.5, -55))
 	_chimney(compound, Vector3(9, 10.5, -55))
@@ -494,7 +466,6 @@ func _build_compound() -> void:
 	# Парадная лестница (пандус 18°) с восточного края двора на террасу.
 	_ramp(compound, "GrandStairs", Vector3(11.5, 0, -30), Vector3(11.5, 4.5, -44), 3.0, 0.6, &"stone")
 	_box(compound, "CarriageHouse", Vector3(16, 0, -60), Vector3(25, 6, -48), &"brick")
-	_facade("CarriageHouse/Front", Vector3(16, 0, -48), Vector3(25, 0, -48), Vector3.BACK, 0.0, 2, 6.0, &"stone", 0.3, 2)
 
 	# Лодочный сарай: бассейн за шлюзом, мостки, крыша 4 м — засада над часовым.
 	_box(compound, "BoathouseRoof", Vector3(-26, 3.7, -41), Vector3(-14, 4, -29), &"planks")
@@ -680,84 +651,22 @@ func _build_mission_points() -> void:
 
 # --- Оформление: фасады и пропы ------------------------------------------------------------------
 
-## Фасад вдоль грани коробки от `from` до `to` (по земле), наружу — `outward`: высокие окна (часть
-## светится тёплым светом), двери на первом этаже через `door_every` окон, тяги между этажами, цоколь
-## и карниз. Всё собирается в три MultiMesh на фасад: мало вызовов отрисовки, легко заменить целиком.
-## `path` — «Здание/Грань»: группа в Visuals.
-func _facade(path: String, from: Vector3, to: Vector3, outward: Vector3, base_y: float, floors: int,
-		top_y: float, trim: StringName, lit_ratio: float, door_every: int) -> void:
-	var group := _visual_group(path)
-	var along := to - from
-	along.y = 0.0
-	var length := along.length()
-	var direction := along / length
-	var facing := Basis(Vector3.UP, atan2(outward.x, outward.z))
-	var count := int(floor((length - 0.8) / WINDOW_SPACING))
-	var margin := (length - count * WINDOW_SPACING) * 0.5
-	var lit: Array[Transform3D] = []
-	var dark: Array[Transform3D] = []
-	var trims: Array[Transform3D] = []
-	var middle := (from + to) * 0.5
-	for level in floors:
-		var floor_y := base_y + level * FLOOR_HEIGHT
-		for i in count:
-			var at := from + direction * (margin + WINDOW_SPACING * (i + 0.5))
-			at.y = floor_y
-			var is_door := level == 0 and base_y == 0.0 and door_every > 0 and i % door_every == door_every / 2
-			if is_door:
-				dark.append(Transform3D(facing * Basis.from_scale(Vector3(1.3, 2.5 / WINDOW_SIZE.y, 1)), at + outward * PANE_OFFSET + Vector3(0, 1.25, 0)))
-				trims.append(_trim_box(facing, at + Vector3(0, 2.62, 0), outward, Vector3(1.7, 0.24, 0.16)))
-				continue
-			var pane := at + outward * PANE_OFFSET + Vector3(0, 1.0 + WINDOW_SIZE.y * 0.5, 0)
-			(lit if _rng.randf() < lit_ratio else dark).append(Transform3D(facing, pane))
-			trims.append(_trim_box(facing, at + Vector3(0, 0.95, 0), outward, Vector3(1.3, 0.1, 0.24)))
-			trims.append(_trim_box(facing, at + Vector3(0, 1.0 + WINDOW_SIZE.y + 0.11, 0), outward, Vector3(1.3, 0.22, 0.16)))
-		if level > 0:
-			trims.append(_trim_box(facing, Vector3(middle.x, floor_y - 0.08, middle.z), outward, Vector3(length + 0.1, 0.16, 0.1)))
-	trims.append(_trim_box(facing, Vector3(middle.x, top_y - 0.4, middle.z), outward, Vector3(length + 0.3, 0.4, 0.3)))
-	if base_y == 0.0:
-		trims.append(_trim_box(facing, Vector3(middle.x, 0.0, middle.z), outward, Vector3(length + 0.1, 0.6, 0.06)))
-	_multimesh(group, "LitWindows", _window_quad, lit, &"window_lit", false)
-	_multimesh(group, "DarkWindows", _window_quad, dark, &"window_dark", false)
-	_multimesh(group, "Trim", _unit_box, trims, trim, true)
-
-
-## Брусок обрамления, прижатый к грани: `bottom` — середина нижней кромки на плоскости грани.
-func _trim_box(facing: Basis, bottom: Vector3, outward: Vector3, size: Vector3) -> Transform3D:
-	return Transform3D(facing * Basis.from_scale(size), bottom + Vector3(0, size.y * 0.5, 0) + outward * (size.z * 0.5))
-
-
-func _multimesh(group: Node3D, node_name: String, mesh: Mesh, transforms: Array[Transform3D],
-		material: StringName, shadows: bool) -> void:
-	if transforms.is_empty():
-		return
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = mesh
-	multimesh.instance_count = transforms.size()
-	for i in transforms.size():
-		multimesh.set_instance_transform(i, transforms[i])
-	var node := MultiMeshInstance3D.new()
-	node.name = node_name
-	node.multimesh = multimesh
-	node.material_override = _materials[material]
-	if not shadows:
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_add(group, node)
-
-
-## Кованые перила: стойки через 1 м и поручень (только вид, без коллизии).
+## Кованые перила: стойки через 1 м и поручень (только вид, без коллизии, во всех вариантах).
 func _railing(rail_name: String, from: Vector3, to: Vector3) -> void:
 	var group := _visual_group("Compound/" + rail_name)
 	var along := to - from
 	var facing := Basis(Vector3.UP, atan2(-along.z, along.x))
-	var parts: Array[Transform3D] = []
+	var piece := KitPiece.new()
+	piece.source = ArtVariantBuilder.MESHES + "unit_rust.tres"
 	var posts := int(ceil(along.length()))
 	for i in posts + 1:
 		var at := from + along * (float(i) / posts)
-		parts.append(Transform3D(Basis.from_scale(Vector3(0.05, 1.0, 0.05)), at + Vector3(0, 0.5, 0)))
-	parts.append(Transform3D(facing * Basis.from_scale(Vector3(along.length(), 0.06, 0.08)), (from + to) * 0.5 + Vector3(0, 1.0, 0)))
-	_multimesh(group, "Rail", _unit_box, parts, &"rust", true)
+		piece.transforms.append(Transform3D(Basis.from_scale(Vector3(0.05, 1.0, 0.05)), at + Vector3(0, 0.5, 0)))
+	piece.transforms.append(Transform3D(facing * Basis.from_scale(Vector3(along.length(), 0.06, 0.08)), (from + to) * 0.5 + Vector3(0, 1.0, 0)))
+	var assembler := KitAssembler.new()
+	assembler.name = "Rail"
+	assembler.pieces = [piece] as Array[KitPiece]
+	_add(group, assembler)
 
 
 ## Группа оформления в Visuals по пути «Здание/Грань» (создаётся при первом обращении).
@@ -915,19 +824,43 @@ func _add(parent: Node, child: Node) -> void:
 	child.owner = _root
 
 
+## Переключатель вариантов оформления и группа коробок, которые варианты заменяют оболочками.
+func _build_art_switcher(variant_paths: PackedStringArray) -> void:
+	for building in Layout.BUILDINGS:
+		var block := _navigation.find_child(building["name"] as String, true, false)
+		assert(block != null, "нет коробки " + str(building["name"]))
+		block.add_to_group(Layout.REPLACEABLE_GROUP, true)
+	var switcher := Node3D.new()
+	switcher.name = "ArtVariants"
+	switcher.set_script(load("res://features/level_kit/art_variant_switcher.gd"))
+	var scenes: Array[PackedScene] = []
+	for path in variant_paths:
+		scenes.append(load(path) as PackedScene)
+	switcher.set(&"variants", scenes)
+	switcher.set(&"default_index", DEFAULT_ART_VARIANT)
+	switcher.set(&"replaceable_group", Layout.REPLACEABLE_GROUP)
+	_add(_root, switcher)
+
+
 ## Ссылки на внешние ресурсы оставляем только путями. UID ассетов живут в их .import-файлах, а те
-## в каждой рабочей копии свои: чужой UID дал бы предупреждение при загрузке сцены.
+## в каждой рабочей копии свои: чужой UID дал бы предупреждение при загрузке сцены. Заодно убираем
+## параметры шейдеров, записанные как null (их значения берутся из шейдера).
 func _strip_external_uids() -> void:
 	var pattern := RegEx.create_from_string(" uid=\"uid://[a-z0-9]+\"(?= path=)")
 	var files := PackedStringArray([OUTPUT, "res://levels/harbor_district/harbor_environment.tres"])
-	for file in DirAccess.get_files_at(MATERIALS):
-		if file.ends_with(".tres"):
-			files.append(MATERIALS + file)
+	for directory: String in [MATERIALS, ArtVariantBuilder.ART, ArtVariantBuilder.MESHES]:
+		for file in DirAccess.get_files_at(directory):
+			if file.ends_with(".tres") or file.ends_with(".tscn"):
+				files.append(directory + file)
 	for path in files:
 		var lines := FileAccess.get_file_as_string(path).split("\n")
-		for i in lines.size():
-			if lines[i].begins_with("[ext_resource"):
-				lines[i] = pattern.sub(lines[i], "")
+		var kept := PackedStringArray()
+		for line in lines:
+			# Без рендера (--headless) шейдер не компилируется, и параметры по умолчанию пишутся как null.
+			if line.begins_with("shader_parameter/") and line.ends_with(" = null"):
+				continue
+			kept.append(pattern.sub(line, "") if line.begins_with("[ext_resource") else line)
+		lines = kept
 		var out := FileAccess.open(path, FileAccess.WRITE)
 		out.store_string("\n".join(lines))
 		out.close()

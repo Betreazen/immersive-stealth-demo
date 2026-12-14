@@ -14,9 +14,4 @@ bump_strength = 6.0
 [resource]
 render_priority = 0
 shader = ExtResource("1_3dgfc")
-shader_parameter/water_color = Color(0.015, 0.03, 0.035, 1)
 shader_parameter/ripple_normal = SubResource("NoiseTexture2D_7f53m")
-shader_parameter/ripple_size = 9.0
-shader_parameter/ripple_drift = Vector2(0.015, 0.006)
-shader_parameter/ripple_strength = 0.35
-shader_parameter/water_roughness = 0.06

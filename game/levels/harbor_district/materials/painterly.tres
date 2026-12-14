@@ -5,6 +5,3 @@
 [resource]
 render_priority = 100
 shader = ExtResource("1_ucxea")
-shader_parameter/radius = 3
-shader_parameter/vignette_strength = 0.35
-shader_parameter/vignette_softness = 0.8
