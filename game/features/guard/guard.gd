@@ -13,7 +13,7 @@ signal incapacitated(guard: Guard)
 ## Архетип из guards.toml: профиль восприятия и поведения.
 @export var archetype: StringName = &"guard"
 @export var patrol_route: PatrolRoute
-## Материал одежды: отличает архетипы на глаз.
+## Материал одежды: его цвет перекрашивает костюм и отличает архетипы на глаз.
 @export var coat: Material
 ## Устранение этого персонажа — цель миссии.
 @export var is_mission_target: bool = false
@@ -21,10 +21,9 @@ signal incapacitated(guard: Guard)
 @onready var sensor: StealthSensor = %Eyes
 @onready var _agent: NavigationAgent3D = %Agent
 @onready var _body_target: StealthTarget = %BodyTarget
-@onready var _visual: Node3D = %Visual
+@onready var _visual: GuardVisual = %Visual
 @onready var _collision: CollisionShape3D = %Collision
 @onready var _indicator: AwarenessIndicator = %Indicator
-@onready var _coat_mesh: MeshInstance3D = %Coat
 
 var _context: GameContext
 var _brain: GuardBrain
@@ -38,7 +37,7 @@ func _ready() -> void:
 	sensor.archetype = archetype
 	_body_target.active = false
 	if coat != null:
-		_coat_mesh.material_override = coat
+		_visual.apply_coat(coat)
 
 
 func bind_context(ctx: GameContext) -> void:
@@ -145,11 +144,7 @@ func _turn(delta: float, move_direction: Vector3) -> void:
 	global_rotation.y = rotate_toward(global_rotation.y, target_yaw, deg_to_rad(_behaviour.turn_speed_deg) * delta)
 
 
-## Тело ложится на спину: визуал поворачивается вокруг ступней, точки тела едут вместе с ним.
+## Тело падает анимацией смерти; точка тела для восприятия следует за костью (см. GuardVisual).
 func _collapse() -> void:
-	var radius := (_collision.shape as CapsuleShape3D).radius
-	var duration := _context.config.takedown().duration
-	var tween := create_tween().set_parallel()
-	tween.tween_property(_visual, ^"rotation:x", PI * 0.5, duration)
-	tween.tween_property(_visual, ^"position:y", radius, duration)
+	_visual.play_death()
 	set_physics_process(false)
