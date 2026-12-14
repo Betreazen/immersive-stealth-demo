@@ -4,7 +4,9 @@ extends SceneTree
 ## проходим по правилам перемещения (рывок, забирание, лаз), игрок стоит на полу, миссия проходится
 ## и за 600 кадров в журнал не попадает ни одной ошибки или предупреждения.
 ##
-## Запуск: godot --headless --path game -s res://tests/harbor_level_tests.gd
+## Запуск: godot --headless --path game -s res://tests/harbor_level_tests.gd [-- --variant=N]
+## Без аргумента набор прогоняется для каждого варианта оформления (ArtVariantSwitcher уровня),
+## с --variant=N — только для варианта N (счёт с 0).
 ## Код возврата 0 — все тесты прошли, 1 — есть падения.
 ## Маршруты описаны в docs/levels/harbor_district.md; числа ниже — те же точки.
 
@@ -97,6 +99,9 @@ var _passed: int = 0
 var _test_name: String = ""
 var _test_failed: bool = false
 var _log := HarborLogCounter.new()
+## Какой вариант оформления включать при загрузке; -1 — оставить вариант по умолчанию.
+var _variant: int = -1
+var _variant_name: String = ""
 
 
 ## Считает ошибки и предупреждения движка и скриптов, пока идут тесты.
@@ -128,6 +133,39 @@ func _initialize() -> void:
 
 
 func _run_all() -> void:
+	var variants := _requested_variants()
+	for variant in variants:
+		_variant = variant
+		_variant_name = ""
+		print("\n== вариант оформления %d" % variant)
+		await _run_suite()
+	OS.remove_logger(_log)
+	print("\n%d passed, %d failed (вариантов: %d)" % [_passed, _failures.size(), variants.size()])
+	for failure in _failures:
+		print("  - ", failure)
+	quit(1 if not _failures.is_empty() else 0)
+
+
+## Варианты из аргумента --variant=N или все варианты уровня.
+func _requested_variants() -> Array[int]:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--variant="):
+			return [int(arg.trim_prefix("--variant="))]
+	var level := ((load(SCENE) as PackedScene).instantiate() as Main)
+	var count := 1
+	var level_scene := level.level_scene.instantiate()
+	var switcher := level_scene.get_node_or_null(^"ArtVariants") as ArtVariantSwitcher
+	if switcher != null:
+		count = switcher.variants.size()
+	level_scene.free()
+	level.free()
+	var result: Array[int] = []
+	for i in count:
+		result.append(i)
+	return result
+
+
+func _run_suite() -> void:
 	var tests: Array[Callable] = [
 		test_level_boots_with_all_guards,
 		test_player_spawn_stands_on_floor,
@@ -151,11 +189,6 @@ func _run_all() -> void:
 		else:
 			_passed += 1
 			print("  ok   ", _test_name)
-	OS.remove_logger(_log)
-	print("\n%d passed, %d failed" % [_passed, _failures.size()])
-	for failure in _failures:
-		print("  - ", failure)
-	quit(1 if not _failures.is_empty() else 0)
 
 
 # --- Тесты ---------------------------------------------------------------------------------------
@@ -372,6 +405,12 @@ func _boot() -> Main:
 	# Карта навигации синхронизируется асинхронно: ждём, пока по ней строится путь вдоль улицы.
 	var map := main.level.get_world_3d().navigation_map
 	await _wait_for(func() -> bool: return NavigationServer3D.map_get_path(map, NAV_PROBE[0], NAV_PROBE[1], true).size() >= 2, 180)
+	var switcher := main.level.get_node_or_null(^"ArtVariants") as ArtVariantSwitcher
+	if switcher != null and _variant >= 0 and switcher.current_index() != _variant:
+		switcher.select(_variant)
+		await _frames(SETTLE_FRAMES)
+	if switcher != null:
+		_variant_name = switcher.current_name()
 	return main
 
 
@@ -410,4 +449,4 @@ func _check(condition: bool, message: String) -> void:
 	if condition:
 		return
 	_test_failed = true
-	_failures.append("%s: %s" % [_test_name, message])
+	_failures.append("[%s] %s: %s" % [_variant_name, _test_name, message])
