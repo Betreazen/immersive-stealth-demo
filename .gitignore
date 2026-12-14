@@ -11,3 +11,6 @@ assets_staging/
 
 # Окружение Python для скилла звуковых эффектов
 tools/.venv-sfx/
+
+# Кэш Python
+__pycache__/
