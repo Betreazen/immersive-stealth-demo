@@ -178,6 +178,12 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   `no_vault_over_tall_wall`; интеграция `test_run_vaults_over_crate_without_jump`.
 - **Шум (Р46):** перемахивание — минорный, 2 м; заодно забирание на уступ (`traversal`, есть) —
   минорный, 1,5 м. Тесты `vault_emits_minor_noise`, `mantle_emits_minor_noise`.
+- **Низкий проём (Р52):** забирание в окно или лаз ниже роста стоя кончается в приседе; проём не
+  ниже `crouch_height + mantle.clearance` и не уже диаметра тела + 0,1 м (стандарт уровня — 1,2 ×
+  0,8 м); в 1,5 раза медленнее обычного забирания; шум минорный, 1,5 м; не на бегу сам и не с
+  телом; телепорт в низкий проём — прибытие в приседе. Тесты `mantle_into_low_opening_ends_crouched`,
+  `opening_below_crouch_height_is_refused`, `no_low_opening_vault_at_run`,
+  `carry_forbids_mantle`, `blink_into_low_opening_arrives_crouched`.
 - **Приёмка:** бег в ящик 1 м — перелез без остановки; ходьба в ящик — упор.
 
 ### Т05. Значок тревоги с фазами — S, желат.
@@ -258,7 +264,8 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 - **Ядро:** новый модуль `body.rs`: `pub enum BodyState { Corpse, Unconscious }`
   (оглушённые не приходят в себя никогда — Р28; любая вода прячет тело — Р32),
   `pub fn body_exposure(hidden_in: Option<HideKind>, light: f32, t: &BodyTuning) -> f32`;
-  скорость с ношей; запреты при ноше (телепорт, подкат, бег).
+  скорость с ношей; запреты при ноше (телепорт, подкат, бег, забирание на уступы и в проёмы —
+  Р52).
 - **TOML:** `player.toml [carry]` (`speed_factor`, `pickup_time`, `drop_time`); `perception.toml
   [targets.body]` — множители для укрытий; `noise.toml [events] body_drop_soft`, `body_throw`
   + классы угрозы.
