@@ -14,6 +14,7 @@ extends RefCounted
 ## - наружу деталь выступает не больше MAX_OUTWARD: глубокие детали сжимаются по нормали.
 
 const Layout := preload("res://levels/harbor_district/tools/harbor_layout.gd")
+const Lighting := preload("res://levels/harbor_district/tools/harbor_lighting.gd")
 
 const ART := "res://levels/harbor_district/art/"
 const MESHES := ART + "meshes/"
@@ -25,6 +26,8 @@ const FACTORY := V2 + "modular_factory_facade/modular_factory_facade_2k.gltf"
 const APARTMENTS := V2 + "modular_urban_apartments_facade/modular_urban_apartments_facade_2k.gltf"
 const GUTTER := V2 + "modular_metal_gutter/modular_metal_gutter_2k.gltf"
 const PIPES := V2 + "modular_industrial_pipes_01/modular_industrial_pipes_01_2k.gltf"
+## Наши пропы, сгенерированные ИИ через Higgsfield (README в каждой папке).
+const HIGGSFIELD := "res://assets/generated/higgsfield/"
 
 ## Порядок вариантов = порядок в переключателе. [id, имя для показа, скрывать коробки уровня].
 const VARIANTS: Array[Array] = [
@@ -33,6 +36,33 @@ const VARIANTS: Array[Array] = [
 	["polyhaven_factory", "C · Poly Haven: фабричный фасад", true],
 	["polyhaven_apartments", "D · Poly Haven: доходный дом", true],
 	["polyhaven_mix", "E · Poly Haven: смесь + металл", true],
+	["polyhaven_higgsfield", "G · E + ИИ-пропы Higgsfield", true],
+]
+## Вариант G — это вариант E плюс сгенерированные пропы: фасады строятся тем же кодом и тем же
+## зерном случайности, что и у E, поэтому совпадают с ним деталь в деталь.
+const HIGGSFIELD_VARIANT := "polyhaven_higgsfield"
+const HIGGSFIELD_BASE := "polyhaven_mix"
+
+## Пропы варианта G: [ассет, точка основания, поворот вокруг вертикали в градусах]. Только визуал
+## без коллизии. Стоят у стен и кромок вне маршрутов, линий рывков и кромок забирания
+## (см. ROUTES в tests/harbor_level_tests.gd): кромка набережной z ≈ 35.5, стена двора крана,
+## угол каретного сарая, коньки крыш задников над каналом (туда маршруты не ведут).
+const HIGGSFIELD_PROPS: Array[Array] = [
+	["gas_lamp", Vector3(-21, 0, 33), 0.0],
+	["gas_lamp", Vector3(22.5, 0, 34.4), 0.0],
+	["bollard", Vector3(7, 0, 35.45), 0.0],
+	["bollard", Vector3(-17.5, 0, 35.45), 30.0],
+	["bollard", Vector3(-26.55, 0, 33), 0.0],
+	["hand_cart", Vector3(24, 0, 31.6), 90.0],
+	["crates", Vector3(13, 0, 9.15), 180.0],
+	["barrels", Vector3(23.5, 0, -46.6), 20.0],
+	# Конёк двускатной крыши задника: высота здания + 4.48 м, труба утоплена на 0.5 м.
+	["chimney", Vector3(-42, 12.98, 30), 90.0],
+	["chimney", Vector3(-42, 12.98, 20), 90.0],
+	["chimney", Vector3(-42, 15.98, 6), 90.0],
+	["chimney", Vector3(-42, 15.98, -4), 90.0],
+	["chimney", Vector3(-42, 12.98, -18), 90.0],
+	["chimney", Vector3(-42, 12.98, -32), 90.0],
 ]
 
 const POLYHAVEN_MODULE := 3.0
@@ -91,7 +121,7 @@ func _save_mesh(mesh_name: String, mesh: Mesh) -> void:
 
 
 func _build_variant(id: String, title: String, hides_blocks: bool) -> String:
-	_rng.seed = hash(id)
+	_rng.seed = hash(HIGGSFIELD_BASE if id == HIGGSFIELD_VARIANT else id)
 	_root = Node3D.new()
 	_root.set_script(load("res://features/level_kit/art_variant.gd"))
 	_root.name = id.to_pascal_case()
@@ -113,8 +143,10 @@ func _build_variant(id: String, title: String, hides_blocks: bool) -> String:
 				_dress_polyhaven(building, group, FACTORY if building["kind"] == &"warehouse" else APARTMENTS)
 				_dress_metalwork(building)
 		_flush(group)
-	if id == "polyhaven_mix":
+	if id == HIGGSFIELD_BASE or id == HIGGSFIELD_VARIANT:
 		_mix_landmarks()
+	if id == HIGGSFIELD_VARIANT:
+		_higgsfield_props()
 	var path := ART + id + ".tscn"
 	var packed := PackedScene.new()
 	packed.pack(_root)
@@ -328,7 +360,31 @@ func _mix_landmarks() -> void:
 		_scene(extras, V2 + "water_manhole_cover/water_manhole_cover_2k.gltf", spot, 0.0)
 	_scene(extras, V2 + "large_castle_door/large_castle_door_2k.gltf", Vector3(0, 4.5, -47.9), 0.0)
 	_scene(extras, V2 + "large_castle_door/large_castle_door_2k.gltf", Vector3(20.5, 0, -47.9), 0.0)
-	_scene(extras, V2 + "Lantern_01/Lantern_01_2k.gltf", Vector3(1.4, 6.2, -47.85), 0.0)
+	# Фонарь у двери особняка: только светящееся стекло, свет на террасу даёт уровень.
+	var lantern := PropFixture.new()
+	lantern.name = "DoorLantern"
+	lantern.position = Vector3(1.4, 6.2, -47.85)
+	lantern.model = _cached_scene(V2 + "Lantern_01/Lantern_01_2k.gltf")
+	lantern.surface_materials = {"glass": _materials[&"lamp_glass"]}
+	_add(extras, lantern)
+
+
+## Вариант G: наши ИИ-пропы (Higgsfield) поверх оформления E. Модели уже в метрах, +Y вверх,
+## перед в −Z, опорная точка в центре основания, поэтому ставятся без подгонки. Материал каждого —
+## осветлённый `hf_<ассет>` (harbor_lighting.gd, GENERATED_LOOK); газовые фонари светят своим светом.
+func _higgsfield_props() -> void:
+	var props := _group(_root, "HiggsfieldProps")
+	var gas_lamp: LampPreset = load(Lighting.PRESET_DIR + "gas_lamp.tres")
+	for row in HIGGSFIELD_PROPS:
+		var asset := row[0] as String
+		var fixture := PropFixture.new()
+		fixture.name = "hf_" + asset
+		fixture.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(row[2] as float)), row[1] as Vector3)
+		fixture.model = _cached_scene(HIGGSFIELD + "%s/hf_%s.glb" % [asset, asset])
+		fixture.body_material = _materials[StringName("hf_" + asset)]
+		if asset == "gas_lamp":
+			fixture.lamp = gas_lamp
+		_add(props, fixture)
 
 
 # --- Общие части: оболочка, сетка, кровли ---------------------------------------------------------
@@ -464,10 +520,14 @@ func _flush(group: Node3D) -> void:
 	_add(group, assembler)
 
 
-func _scene(parent: Node3D, path: String, at: Vector3, yaw_deg: float) -> void:
+func _cached_scene(path: String) -> PackedScene:
 	if not _scene_cache.has(path):
 		_scene_cache[path] = load(path)
-	var instance := _scene_cache[path].instantiate() as Node3D
+	return _scene_cache[path]
+
+
+func _scene(parent: Node3D, path: String, at: Vector3, yaw_deg: float) -> void:
+	var instance := _cached_scene(path).instantiate() as Node3D
 	instance.name = path.get_file().get_basename().trim_suffix("_2k")
 	instance.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), at)
 	_add(parent, instance)

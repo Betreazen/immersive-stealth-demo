@@ -27,6 +27,11 @@ uniform float normal_strength : hint_range(0.0, 2.0) = 0.45;
 uniform float roughness_bias : hint_range(-1.0, 1.0) = 0.1;
 // Мокрый верх: темнее и глаже (отражения фонарей на мостовой).
 uniform float top_wetness : hint_range(0.0, 1.0) = 0.0;
+// Лужи на мокром верху: почти зеркальные пятна, в них отражаются фонари и окна. Маска — шум
+// `puddle_noise` в мировых координатах (плитка `puddle_size` метров); `puddle_amount` — доля площади.
+uniform sampler2D puddle_noise : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform float puddle_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float puddle_size = 23.0;
 // Сажа и сырость у земли: темнее ниже этой высоты (мировая y), в канале — темнее всего.
 uniform float grime_height = 1.4;
 uniform float grime_strength : hint_range(0.0, 1.0) = 0.35;
@@ -86,13 +91,22 @@ void fragment() {
 	albedo *= 1.0 - grime * grime_strength;
 
 	float roughness = clamp(arm.g + roughness_bias, 0.04, 1.0);
+	float puddle = 0.0;
 	if (is_top && axis.y > 0.0) {
 		albedo *= 1.0 - top_wetness * 0.35;
 		roughness = mix(roughness, roughness * 0.25, top_wetness);
+		if (puddle_amount > 0.0) {
+			float noise = texture(puddle_noise, world_position.xz / puddle_size).r;
+			// Вода стоит в швах раньше, чем на камне: тёмные (низкие) места альбедо мокнут первыми.
+			float cavity = 1.0 - dot(albedo, vec3(0.333));
+			puddle = smoothstep(1.0 - puddle_amount, 1.0 - puddle_amount + 0.12, noise + cavity * 0.15);
+			albedo *= 1.0 - puddle * 0.25;
+			roughness = mix(roughness, 0.03, puddle);
+		}
 	}
 
 	vec3 tangent_normal = normal_sample * 2.0 - 1.0;
-	tangent_normal.xy *= normal_strength;
+	tangent_normal.xy *= normal_strength * (1.0 - puddle * 0.9);
 	vec3 bumped = normalize(tangent * tangent_normal.x - v_dir * tangent_normal.y + n * tangent_normal.z);
 
 	ALBEDO = albedo;

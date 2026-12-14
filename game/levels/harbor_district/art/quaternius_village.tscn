@@ -753,139 +753,139 @@ source = "res://assets/third_party/quaternius/medieval_village_megakit/glTF/Wind
 transforms = Array[Transform3D]([Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16.07, 3, -59)])
 glass_override = ExtResource("5_exidn")
 
-[node name="QuaterniusVillage" type="Node3D" unique_id=523852297]
+[node name="QuaterniusVillage" type="Node3D" unique_id=327078898]
 script = ExtResource("1_3sj22")
 display_name = "B · Quaternius Medieval Village"
 hides_replaceable_blocks = true
 
-[node name="CanalHouses1" type="Node3D" parent="." unique_id=425422221]
+[node name="CanalHouses1" type="Node3D" parent="." unique_id=101514563]
 
-[node name="Shell" type="MeshInstance3D" parent="CanalHouses1" unique_id=582491687]
+[node name="Shell" type="MeshInstance3D" parent="CanalHouses1" unique_id=67333760]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42.21, 4.5, 25)
 material_override = ExtResource("2_mgj0o")
 mesh = SubResource("BoxMesh_wdvse")
 
-[node name="Kit" type="Node3D" parent="CanalHouses1" unique_id=985240046]
+[node name="Kit" type="Node3D" parent="CanalHouses1" unique_id=772213911]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_8pbno"), SubResource("Resource_d41oo"), SubResource("Resource_vv6jx"), SubResource("Resource_0rqk4"), SubResource("Resource_rara2"), SubResource("Resource_bm7r6"), SubResource("Resource_2amh1"), SubResource("Resource_n40k2"), SubResource("Resource_ic72i"), SubResource("Resource_ielvl"), SubResource("Resource_cd0rt"), SubResource("Resource_2o0bm"), SubResource("Resource_kc2j0")])
 
-[node name="CanalHouses2" type="Node3D" parent="." unique_id=990300374]
+[node name="CanalHouses2" type="Node3D" parent="." unique_id=1665186051]
 
-[node name="Shell" type="MeshInstance3D" parent="CanalHouses2" unique_id=78418545]
+[node name="Shell" type="MeshInstance3D" parent="CanalHouses2" unique_id=48880714]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42.21, 6, 2)
 material_override = ExtResource("6_tl3k2")
 mesh = SubResource("BoxMesh_ca8b3")
 
-[node name="Kit" type="Node3D" parent="CanalHouses2" unique_id=1144213506]
+[node name="Kit" type="Node3D" parent="CanalHouses2" unique_id=1837670164]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_3itnw"), SubResource("Resource_xt12s"), SubResource("Resource_jccrg"), SubResource("Resource_7s31p"), SubResource("Resource_ortvt"), SubResource("Resource_i3vfi"), SubResource("Resource_kjyao"), SubResource("Resource_21r66"), SubResource("Resource_d28fj"), SubResource("Resource_jj1j6"), SubResource("Resource_usvau"), SubResource("Resource_pmtod"), SubResource("Resource_6wrdk")])
 
-[node name="CanalHouses3" type="Node3D" parent="." unique_id=1416422537]
+[node name="CanalHouses3" type="Node3D" parent="." unique_id=1753665492]
 
-[node name="Shell" type="MeshInstance3D" parent="CanalHouses3" unique_id=679997877]
+[node name="Shell" type="MeshInstance3D" parent="CanalHouses3" unique_id=1297586505]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42.21, 4.5, -26)
 material_override = ExtResource("7_i3px1")
 mesh = SubResource("BoxMesh_cybcp")
 
-[node name="Kit" type="Node3D" parent="CanalHouses3" unique_id=2008732025]
+[node name="Kit" type="Node3D" parent="CanalHouses3" unique_id=683857080]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_6xv8p"), SubResource("Resource_ll8h8"), SubResource("Resource_3uybg"), SubResource("Resource_5pjir"), SubResource("Resource_bp4m2"), SubResource("Resource_16ts8"), SubResource("Resource_kuyh2"), SubResource("Resource_h4ati"), SubResource("Resource_ylv8n"), SubResource("Resource_qimnw"), SubResource("Resource_a63dj"), SubResource("Resource_pb6lv"), SubResource("Resource_guavc")])
 
-[node name="CanalHouses4" type="Node3D" parent="." unique_id=822562997]
+[node name="CanalHouses4" type="Node3D" parent="." unique_id=95175821]
 
-[node name="Shell" type="MeshInstance3D" parent="CanalHouses4" unique_id=484101067]
+[node name="Shell" type="MeshInstance3D" parent="CanalHouses4" unique_id=775001449]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42.21, 6, -52.5)
 material_override = ExtResource("2_mgj0o")
 mesh = SubResource("BoxMesh_i0wex")
 
-[node name="Kit" type="Node3D" parent="CanalHouses4" unique_id=212192057]
+[node name="Kit" type="Node3D" parent="CanalHouses4" unique_id=1379075592]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_sw81p"), SubResource("Resource_kc5cp"), SubResource("Resource_blft3"), SubResource("Resource_swoog"), SubResource("Resource_5q728"), SubResource("Resource_nmm3o"), SubResource("Resource_sgop0"), SubResource("Resource_bad1a"), SubResource("Resource_85hsp"), SubResource("Resource_eow0o"), SubResource("Resource_2y1mu")])
 
-[node name="EastWarehouses" type="Node3D" parent="." unique_id=1617652822]
+[node name="EastWarehouses" type="Node3D" parent="." unique_id=551163861]
 
-[node name="Shell" type="MeshInstance3D" parent="EastWarehouses" unique_id=1934530232]
+[node name="Shell" type="MeshInstance3D" parent="EastWarehouses" unique_id=1346999388]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.21, 6, -16.5)
 material_override = ExtResource("2_mgj0o")
 mesh = SubResource("BoxMesh_a0dct")
 
-[node name="Kit" type="Node3D" parent="EastWarehouses" unique_id=1673718814]
+[node name="Kit" type="Node3D" parent="EastWarehouses" unique_id=868787896]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_21j6s"), SubResource("Resource_an7pu"), SubResource("Resource_gg3rn"), SubResource("Resource_w4tvm"), SubResource("Resource_scw0u"), SubResource("Resource_437nm"), SubResource("Resource_7jfu2"), SubResource("Resource_cin0d"), SubResource("Resource_07wcj"), SubResource("Resource_lvji2"), SubResource("Resource_l0skh"), SubResource("Resource_mnyyo"), SubResource("Resource_ccimc")])
 
-[node name="ChandlerShop" type="Node3D" parent="." unique_id=740489740]
+[node name="ChandlerShop" type="Node3D" parent="." unique_id=759176036]
 
-[node name="Shell" type="MeshInstance3D" parent="ChandlerShop" unique_id=1040645312]
+[node name="Shell" type="MeshInstance3D" parent="ChandlerShop" unique_id=1051485998]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 3, 23)
 material_override = ExtResource("2_mgj0o")
 mesh = SubResource("BoxMesh_ofu3k")
 
-[node name="Kit" type="Node3D" parent="ChandlerShop" unique_id=810758901]
+[node name="Kit" type="Node3D" parent="ChandlerShop" unique_id=231905647]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_ysxm4"), SubResource("Resource_nfgrc"), SubResource("Resource_lhxiw"), SubResource("Resource_rtyko"), SubResource("Resource_s2j6i"), SubResource("Resource_y5yib"), SubResource("Resource_sk774"), SubResource("Resource_idx6x"), SubResource("Resource_s542g"), SubResource("Resource_lpix0"), SubResource("Resource_1culc")])
 
-[node name="Tenement" type="Node3D" parent="." unique_id=1835984574]
+[node name="Tenement" type="Node3D" parent="." unique_id=468952345]
 
-[node name="Shell" type="MeshInstance3D" parent="Tenement" unique_id=1611205770]
+[node name="Shell" type="MeshInstance3D" parent="Tenement" unique_id=1318967738]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 4.5, 4)
 material_override = ExtResource("6_tl3k2")
 mesh = SubResource("BoxMesh_w4lc7")
 
-[node name="Kit" type="Node3D" parent="Tenement" unique_id=688984800]
+[node name="Kit" type="Node3D" parent="Tenement" unique_id=675482900]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_a3k52"), SubResource("Resource_2d5cm"), SubResource("Resource_41jgj"), SubResource("Resource_satwv"), SubResource("Resource_u8ubr"), SubResource("Resource_1y8mx"), SubResource("Resource_l53nl"), SubResource("Resource_hb3nk"), SubResource("Resource_0jqmy"), SubResource("Resource_dxu6u"), SubResource("Resource_ddyjd")])
 
-[node name="Tavern" type="Node3D" parent="." unique_id=34554381]
+[node name="Tavern" type="Node3D" parent="." unique_id=607562226]
 
-[node name="Shell" type="MeshInstance3D" parent="Tavern" unique_id=475735416]
+[node name="Shell" type="MeshInstance3D" parent="Tavern" unique_id=34274678]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 3, -11)
 material_override = ExtResource("7_i3px1")
 mesh = SubResource("BoxMesh_n8h0u")
 
-[node name="Kit" type="Node3D" parent="Tavern" unique_id=601061651]
+[node name="Kit" type="Node3D" parent="Tavern" unique_id=1272124304]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_ib7qe"), SubResource("Resource_d25jg"), SubResource("Resource_76t5r"), SubResource("Resource_tfndp"), SubResource("Resource_ggbea"), SubResource("Resource_oo5h7"), SubResource("Resource_bf3dk"), SubResource("Resource_r1wot"), SubResource("Resource_7nt34"), SubResource("Resource_fvb3a"), SubResource("Resource_7voce")])
 
-[node name="FishWarehouse" type="Node3D" parent="." unique_id=27286026]
+[node name="FishWarehouse" type="Node3D" parent="." unique_id=561314229]
 
-[node name="Shell" type="MeshInstance3D" parent="FishWarehouse" unique_id=1908182799]
+[node name="Shell" type="MeshInstance3D" parent="FishWarehouse" unique_id=82489803]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 3, 23)
 material_override = ExtResource("2_mgj0o")
 mesh = SubResource("BoxMesh_152ly")
 
-[node name="Kit" type="Node3D" parent="FishWarehouse" unique_id=766549023]
+[node name="Kit" type="Node3D" parent="FishWarehouse" unique_id=73663623]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_3yrv7"), SubResource("Resource_ion8c"), SubResource("Resource_mtfjl"), SubResource("Resource_l8nch"), SubResource("Resource_81dmj"), SubResource("Resource_tpq71"), SubResource("Resource_ji4pr"), SubResource("Resource_kknuc"), SubResource("Resource_780sf"), SubResource("Resource_fw307"), SubResource("Resource_w2jhc")])
 
-[node name="BondedWarehouse" type="Node3D" parent="." unique_id=145688435]
+[node name="BondedWarehouse" type="Node3D" parent="." unique_id=717868483]
 
-[node name="Shell" type="MeshInstance3D" parent="BondedWarehouse" unique_id=1845553689]
+[node name="Shell" type="MeshInstance3D" parent="BondedWarehouse" unique_id=678412212]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 4.5, -4.5)
 material_override = ExtResource("2_mgj0o")
 mesh = SubResource("BoxMesh_ef4uy")
 
-[node name="Kit" type="Node3D" parent="BondedWarehouse" unique_id=1453312307]
+[node name="Kit" type="Node3D" parent="BondedWarehouse" unique_id=1241061038]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_ymr4i"), SubResource("Resource_fqboi"), SubResource("Resource_lkxlf"), SubResource("Resource_awpom"), SubResource("Resource_iqoyy"), SubResource("Resource_sl8jy"), SubResource("Resource_up4g8"), SubResource("Resource_1tq38"), SubResource("Resource_5d87h"), SubResource("Resource_idol5"), SubResource("Resource_l8gx2")])
 
-[node name="Mansion" type="Node3D" parent="." unique_id=1110608556]
+[node name="Mansion" type="Node3D" parent="." unique_id=2036183767]
 
-[node name="Shell" type="MeshInstance3D" parent="Mansion" unique_id=1772147824]
+[node name="Shell" type="MeshInstance3D" parent="Mansion" unique_id=1681578179]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, -54.21)
 material_override = ExtResource("6_tl3k2")
 mesh = SubResource("BoxMesh_lck6g")
 
-[node name="Kit" type="Node3D" parent="Mansion" unique_id=1313331706]
+[node name="Kit" type="Node3D" parent="Mansion" unique_id=75421727]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_nabru"), SubResource("Resource_33648"), SubResource("Resource_vhh8g"), SubResource("Resource_38bq1"), SubResource("Resource_7d0n1"), SubResource("Resource_f8ddi"), SubResource("Resource_vbjaw"), SubResource("Resource_3pndk"), SubResource("Resource_4qt2y")])
 
-[node name="CarriageHouse" type="Node3D" parent="." unique_id=1841973469]
+[node name="CarriageHouse" type="Node3D" parent="." unique_id=500749658]
 
-[node name="Shell" type="MeshInstance3D" parent="CarriageHouse" unique_id=1426209340]
+[node name="Shell" type="MeshInstance3D" parent="CarriageHouse" unique_id=833549351]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.71, 3, -54.21)
 material_override = ExtResource("2_mgj0o")
 mesh = SubResource("BoxMesh_cgs4i")
 
-[node name="Kit" type="Node3D" parent="CarriageHouse" unique_id=760565982]
+[node name="Kit" type="Node3D" parent="CarriageHouse" unique_id=1876271560]
 script = ExtResource("3_3w8uc")
 pieces = Array[ExtResource("4_e0l0n")]([SubResource("Resource_0r3vo"), SubResource("Resource_eeiob"), SubResource("Resource_75sq6"), SubResource("Resource_fq345"), SubResource("Resource_14wl3"), SubResource("Resource_uhobq"), SubResource("Resource_mdhmc"), SubResource("Resource_krnsb"), SubResource("Resource_7snho"), SubResource("Resource_2ck1c")])

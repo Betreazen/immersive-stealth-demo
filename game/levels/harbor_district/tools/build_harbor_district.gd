@@ -19,12 +19,12 @@ const POLY := THIRD_PARTY + "polyhaven/"
 const BLOCK_SCRIPT := "res://features/level_kit/block.gd"
 const ArtVariantBuilder := preload("res://levels/harbor_district/tools/art_variant_builder.gd")
 const Layout := preload("res://levels/harbor_district/tools/harbor_layout.gd")
+## Все числа света (луна, фонари, окна, лужи, вид ИИ-пропов) — в harbor_lighting.gd.
+const Lighting := preload("res://levels/harbor_district/tools/harbor_lighting.gd")
+const STREET_LAMP_MODEL := POLY + "models/street_lamp_01/street_lamp_01_1k.gltf"
+const WALL_LANTERN_MODEL := POLY + "models/street_lamp_02/street_lamp_02_1k.gltf"
 ## Вариант оформления по умолчанию: E (Poly Haven, смесь).
 const DEFAULT_ART_VARIANT := 4
-
-
-const WARM := Color(1.0, 0.62, 0.32)
-const COLD := Color(0.58, 0.66, 0.92)
 
 var _root: Node3D
 var _navigation: NavigationRegion3D
@@ -37,7 +37,8 @@ var _block_script: Script
 var _materials: Dictionary[StringName, Material] = {}
 var _scenes: Dictionary[String, PackedScene] = {}
 var _rng := RandomNumberGenerator.new()
-var _glow_sphere: SphereMesh
+var _presets: Dictionary[StringName, LampPreset] = {}
+var _puddle_noise: Texture2D
 
 
 func _initialize() -> void:
@@ -71,6 +72,8 @@ func _initialize() -> void:
 
 func _build_materials() -> void:
 	DirAccess.make_dir_recursive_absolute(MATERIALS)
+	_presets = Lighting.save_presets()
+	_puddle_noise = _build_puddle_noise()
 	var shader: Shader = load("res://materials/shaders/world_block.gdshader")
 	_block_material(shader, &"cobble", "seaworn_stone_tiles", "cobblestone_floor_08", Color(0.8, 0.82, 0.85), Color(0.85, 0.85, 0.85), 2.5, 2.5, 0.45)
 	_block_material(shader, &"quay", "seaworn_stone_tiles", "cobblestone_floor_04", Color(0.75, 0.8, 0.82), Color(0.8, 0.82, 0.8), 2.5, 2.0, 0.6)
@@ -84,19 +87,69 @@ func _build_materials() -> void:
 	_block_material(shader, &"roof_metal", "metal_grate_rusty", "rusty_painted_metal", Color(0.45, 0.42, 0.4), Color(0.55, 0.52, 0.5), 2.0, 3.0, 0.4)
 	_triplanar_material(&"hedge", "Grass005", Color(0.32, 0.42, 0.3), 1.5)
 	_triplanar_material(&"lawn", "Grass005", Color(0.45, 0.52, 0.4), 3.0)
-	_emissive_material(&"window_lit", Color(0.95, 0.58, 0.28), 0.9)
-	_emissive_material(&"lamp_glow", Color(1.0, 0.7, 0.42), 6.0)
+	_emissive_material(&"window_lit", Lighting.WINDOW_COLOR, Lighting.WINDOW_ENERGY)
+	_emissive_material(&"lamp_glow", Lighting.BULB_COLOR, Lighting.BULB_ENERGY)
 	_emissive_material(&"clock_face", Color(0.95, 0.9, 0.72), 1.6)
+	_build_lamp_glass_material()
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.03, 0.035, 0.045)
 	dark.roughness = 0.25
 	_save_material(&"window_dark", dark)
 	_build_water_material()
 	_build_painterly_material()
+	_build_generated_prop_materials()
 	_materials[&"beacon"] = load("res://materials/beacon.tres")
-	_glow_sphere = SphereMesh.new()
-	_glow_sphere.radius = 0.12
-	_glow_sphere.height = 0.24
+
+
+## Шум маски луж для мокрой мостовой (общий для всех материалов коробок).
+func _build_puddle_noise() -> Texture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = Lighting.PUDDLE_NOISE_FREQUENCY
+	noise.fractal_octaves = 3
+	var texture := NoiseTexture2D.new()
+	texture.width = 256
+	texture.height = 256
+	texture.seamless = true
+	texture.generate_mipmaps = true
+	texture.noise = noise
+	var path := MATERIALS + "puddle_noise.tres"
+	ResourceSaver.save(texture, path)
+	return load(path)
+
+
+## Стекло фонарей Poly Haven: полупрозрачное и светится тёплым (лампа внутри — `lamp_glow`).
+func _build_lamp_glass_material() -> void:
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.albedo_color = Color(Lighting.LAMP_GLASS_COLOR, Lighting.LAMP_GLASS_ALPHA)
+	glass.emission_enabled = true
+	glass.emission = Lighting.LAMP_GLASS_COLOR
+	glass.emission_energy_multiplier = Lighting.LAMP_GLASS_ENERGY
+	glass.roughness = 0.2
+	_save_material(&"lamp_glass", glass)
+
+
+## Материалы ИИ-пропов варианта G: текстуры glb светлее и матовее, у газового фонаря светится стекло.
+func _build_generated_prop_materials() -> void:
+	var shader: Shader = load("res://materials/shaders/generated_prop.gdshader")
+	for asset: StringName in Lighting.GENERATED_LOOK:
+		var base := ArtVariantBuilder.HIGGSFIELD + "%s/hf_%s_" % [asset, asset]
+		var material := ShaderMaterial.new()
+		material.shader = shader
+		material.set_shader_parameter(&"albedo_texture", load(base + "diffuse.jpg"))
+		material.set_shader_parameter(&"orm_texture", load(base + "orm.jpg"))
+		material.set_shader_parameter(&"normal_texture", load(base + "normal.jpg"))
+		var look: Dictionary = Lighting.GENERATED_LOOK[asset]
+		for key: String in look:
+			material.set_shader_parameter(StringName(key), look[key])
+		if asset == &"gas_lamp":
+			material.set_shader_parameter(&"glow_color", Lighting.GAS_LAMP_GLOW_COLOR)
+			material.set_shader_parameter(&"glow_energy", Lighting.GAS_LAMP_GLOW_ENERGY)
+			material.set_shader_parameter(&"glow_height", Lighting.GAS_LAMP_GLOW_HEIGHT)
+			material.set_shader_parameter(&"glow_threshold", Lighting.GAS_LAMP_GLOW_THRESHOLD)
+		_save_material(StringName("hf_" + String(asset)), material)
 
 
 func _block_material(shader: Shader, id: StringName, side: String, top: String, side_tint: Color,
@@ -114,6 +167,10 @@ func _block_material(shader: Shader, id: StringName, side: String, top: String, 
 	material.set_shader_parameter(&"side_tile_size", side_tile)
 	material.set_shader_parameter(&"top_tile_size", top_tile)
 	material.set_shader_parameter(&"top_wetness", wetness)
+	if Lighting.PUDDLES.has(id):
+		material.set_shader_parameter(&"puddle_noise", _puddle_noise)
+		material.set_shader_parameter(&"puddle_amount", Lighting.PUDDLES[id])
+		material.set_shader_parameter(&"puddle_size", Lighting.PUDDLE_TILE)
 	_save_material(id, material)
 
 
@@ -178,6 +235,10 @@ func _build_painterly_material() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://materials/shaders/painterly_filter.gdshader")
 	material.render_priority = 100
+	# Мягкий режим: тонкий мазок, фильтр подмешан наполовину, лёгкая виньетка (полная сила мешала обзору).
+	material.set_shader_parameter(&"radius", 1)
+	material.set_shader_parameter(&"strength", 0.5)
+	material.set_shader_parameter(&"vignette_strength", 0.15)
 	_save_material(&"painterly", material)
 
 
@@ -204,9 +265,9 @@ func _build_root() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moon"
 	moon.basis = Basis.looking_at(Vector3(0.45, -0.62, 0.64).normalized())
-	moon.light_color = COLD
-	moon.light_energy = 1.1
-	moon.light_volumetric_fog_energy = 0.5
+	moon.light_color = Lighting.MOON_COLOR
+	moon.light_energy = Lighting.MOON_ENERGY
+	moon.light_volumetric_fog_energy = Lighting.MOON_FOG_ENERGY
 	moon.shadow_enabled = true
 	moon.shadow_blur = 1.5
 	moon.directional_shadow_max_distance = 90.0
@@ -243,7 +304,7 @@ func _build_root() -> void:
 func _build_environment() -> Environment:
 	var sky_material := PanoramaSkyMaterial.new()
 	sky_material.panorama = load(POLY + "hdri/kloppenheim_07_puresky/kloppenheim_07_puresky_2k.hdr")
-	sky_material.energy_multiplier = 0.35
+	sky_material.energy_multiplier = Lighting.SKY_ENERGY
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -261,24 +322,29 @@ func _build_environment() -> Environment:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.1
+	env.ambient_light_energy = Lighting.AMBIENT_ENERGY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.35
+	env.tonemap_exposure = Lighting.EXPOSURE
+	env.ssr_enabled = Lighting.SSR_ENABLED
+	env.ssr_max_steps = Lighting.SSR_MAX_STEPS
+	env.ssr_fade_in = Lighting.SSR_FADE_IN
+	env.ssr_fade_out = Lighting.SSR_FADE_OUT
+	env.ssr_depth_tolerance = Lighting.SSR_DEPTH_TOLERANCE
 	env.ssao_enabled = true
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.8
 	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.06
-	env.glow_hdr_threshold = 0.9
+	env.glow_intensity = Lighting.GLOW_INTENSITY
+	env.glow_bloom = Lighting.GLOW_BLOOM
+	env.glow_hdr_threshold = Lighting.GLOW_THRESHOLD
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.1, 0.13, 0.2)
 	env.fog_density = 0.006
 	env.fog_sky_affect = 0.55
 	env.fog_aerial_perspective = 0.3
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.008
+	env.volumetric_fog_density = Lighting.FOG_DENSITY
 	env.volumetric_fog_albedo = Color(0.55, 0.62, 0.78)
 	env.volumetric_fog_anisotropy = 0.5
 	env.volumetric_fog_length = 80.0
@@ -491,67 +557,36 @@ func _build_compound() -> void:
 
 # --- Свет ----------------------------------------------------------------------------------------
 
+## Все светильники уровня — узлы PropFixture в `Lamps`: модель, светящиеся стекло и лампа, свет из
+## пресета. Где они стоят и у каких есть тень — harbor_lighting.gd.
 func _build_lamps() -> void:
-	# Тени только у четырёх источников: луна и три фонаря у ключевых мест.
-	_street_lamp(Vector3(-9, 0, 33.5), true)
-	_street_lamp(Vector3(-7.4, 0, 19), false)
-	_street_lamp(Vector3(7.4, 0, 3), false)
-	_street_lamp(Vector3(-7.4, 0, -12.5), false)
-	_street_lamp(Vector3(7.5, 0, -21), false)
-	_street_lamp(Vector3(-22.6, 0, 14), false)
-	_street_lamp(Vector3(-22.6, 0, -16), false)
-	_street_lamp(Vector3(-10, 0, -29), false)
-	_street_lamp(Vector3(16, 0, -36), false)
-	_light(Vector3(0, 6.7, -22.9), true, 3.0, 12.0)
-	_light(Vector3(0, 7.0, -45.2), true, 5.0, 16.0)
-	_light(Vector3(-7, 6.2, -45.5), false, 2.5, 9.0)
-	_light(Vector3(7, 6.2, -45.5), false, 2.5, 9.0)
-	_wall_lantern(Vector3(-27, 0.6, 22), Vector3.LEFT)
-	_wall_lantern(Vector3(8, 4.6, 29.4), Vector3.LEFT)
-	_wall_lantern(Vector3(17, 4.6, 8), Vector3.BACK)
-	_wall_lantern(Vector3(31, 2.4, -6), Vector3.LEFT)
-	_wall_lantern(Vector3(31, 2.4, -28), Vector3.LEFT)
-	_wall_lantern(Vector3(-14, 2.6, -29), Vector3.BACK)
-	_wall_lantern(Vector3(20.5, 3.2, -48), Vector3.BACK)
-	_wall_lantern(Vector3(-8, 3.0, -11), Vector3.RIGHT)
-	_light(Vector3(21, 4.2, 47), false, 1.4, 8.0)
+	assert(Lighting.shadowed_count() <= Lighting.SHADOW_BUDGET, "светильников с тенью больше бюджета")
+	var street := _navigation.get_node(^"Street") as Node3D
+	for row in Lighting.STREET_LAMPS:
+		var at: Vector3 = row[0]
+		_box(street, "LampPost", at + Vector3(-0.15, 0, -0.15), at + Vector3(0.15, 3.9, 0.15), &"rust", false)
+		_fixture("StreetLamp", STREET_LAMP_MODEL, &"street_lamp", Transform3D(Basis.IDENTITY, at), row[1] as bool)
+	for row in Lighting.WALL_LANTERNS:
+		var outward: Vector3 = row[1]
+		var facing := Basis(Vector3.UP, atan2(outward.x, outward.z))
+		_fixture("WallLantern", WALL_LANTERN_MODEL, &"wall_lantern", Transform3D(facing, row[0] as Vector3), row[2] as bool)
+	for row in Lighting.OPEN_LIGHTS:
+		_fixture("Light", "", row[0] as StringName, Transform3D(Basis.IDENTITY, row[1] as Vector3), row[2] as bool)
 
 
-func _street_lamp(at: Vector3, shadows: bool) -> void:
-	_box(_navigation.get_node(^"Street") if _navigation.has_node(^"Street") else _navigation, "LampPost",
-			at + Vector3(-0.15, 0, -0.15), at + Vector3(0.15, 3.9, 0.15), &"rust", false)
-	_prop(POLY + "models/street_lamp_01/street_lamp_01_1k.gltf", at, 0.0)
-	_glow(at + Vector3(0, 3.45, 0))
-	_light(at + Vector3(0, 3.45, 0), shadows, 2.4, 11.0)
-
-
-func _wall_lantern(at: Vector3, outward: Vector3) -> void:
-	_prop(POLY + "models/street_lamp_02/street_lamp_02_1k.gltf", at, rad_to_deg(atan2(outward.x, outward.z)))
-	_glow(at + outward * 0.55 + Vector3(0, 0.55, 0))
-	_light(at + outward * 0.6 + Vector3(0, 0.5, 0), false, 1.6, 8.0)
-
-
-func _light(at: Vector3, shadows: bool, energy: float, reach: float) -> void:
-	var light := OmniLight3D.new()
-	light.name = "Lamp"
-	light.position = at
-	light.light_color = WARM
-	light.light_energy = energy
-	light.light_volumetric_fog_energy = 1.6
-	light.shadow_enabled = shadows
-	light.omni_range = reach
-	light.omni_attenuation = 1.4
-	_add(_lamps, light)
-
-
-func _glow(at: Vector3) -> void:
-	var bulb := MeshInstance3D.new()
-	bulb.name = "Glow"
-	bulb.mesh = _glow_sphere
-	bulb.material_override = _materials[&"lamp_glow"]
-	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bulb.position = at
-	_add(_lamps, bulb)
+func _fixture(fixture_name: String, model: String, preset: StringName, placed: Transform3D, shadows: bool) -> PropFixture:
+	var fixture := PropFixture.new()
+	fixture.name = fixture_name
+	fixture.transform = placed
+	if model != "":
+		if not _scenes.has(model):
+			_scenes[model] = load(model)
+		fixture.model = _scenes[model]
+		fixture.surface_materials = {"bulb": _materials[&"lamp_glow"], "glass": _materials[&"lamp_glass"]}
+	fixture.lamp = _presets[preset]
+	fixture.casts_shadows = shadows
+	_add(_lamps, fixture)
+	return fixture
 
 
 # --- Персонажи -----------------------------------------------------------------------------------
@@ -697,13 +732,7 @@ func _clock_face(at: Vector3) -> void:
 	face.position = at
 	face.rotation_degrees.x = 90.0
 	_add(_visuals, face)
-	var light := OmniLight3D.new()
-	light.name = "ClockLight"
-	light.position = at + Vector3(0, 0, 1.0)
-	light.light_color = Color(0.95, 0.88, 0.7)
-	light.light_energy = 1.2
-	light.omni_range = 6.0
-	_add(_lamps, light)
+	_fixture("ClockLight", "", &"clock", Transform3D(Basis.IDENTITY, at + Vector3(0, 0, 1.0)), false)
 
 
 ## Штабель ящиков: скрытая коробка-коллизия и модели ящиков по её объёму (ячейка ~1.5 × 1.2 м).
@@ -848,7 +877,7 @@ func _build_art_switcher(variant_paths: PackedStringArray) -> void:
 func _strip_external_uids() -> void:
 	var pattern := RegEx.create_from_string(" uid=\"uid://[a-z0-9]+\"(?= path=)")
 	var files := PackedStringArray([OUTPUT, "res://levels/harbor_district/harbor_environment.tres"])
-	for directory: String in [MATERIALS, ArtVariantBuilder.ART, ArtVariantBuilder.MESHES]:
+	for directory: String in [MATERIALS, Lighting.PRESET_DIR, ArtVariantBuilder.ART, ArtVariantBuilder.MESHES]:
 		for file in DirAccess.get_files_at(directory):
 			if file.ends_with(".tres") or file.ends_with(".tscn"):
 				files.append(directory + file)

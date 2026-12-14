@@ -208,78 +208,78 @@ source = "res://levels/harbor_district/art/meshes/pane_lit.tres"
 transforms = Array[Transform3D]([Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.9, 4.95, -47.97)])
 cast_shadows = false
 
-[node name="BoxesPbr" type="Node3D" unique_id=575318317]
+[node name="BoxesPbr" type="Node3D" unique_id=1094145088]
 script = ExtResource("1_06ho3")
 display_name = "A · коробки + PBR (база)"
 
-[node name="CanalHouses1" type="Node3D" parent="." unique_id=1919845700]
+[node name="CanalHouses1" type="Node3D" parent="." unique_id=347680473]
 
-[node name="Kit" type="Node3D" parent="CanalHouses1" unique_id=1703663955]
+[node name="Kit" type="Node3D" parent="CanalHouses1" unique_id=1517269146]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_5nto6"), SubResource("Resource_fps5x"), SubResource("Resource_naoil")])
 
-[node name="CanalHouses2" type="Node3D" parent="." unique_id=1082313958]
+[node name="CanalHouses2" type="Node3D" parent="." unique_id=472953063]
 
-[node name="Kit" type="Node3D" parent="CanalHouses2" unique_id=1197912379]
+[node name="Kit" type="Node3D" parent="CanalHouses2" unique_id=309611339]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_b4bqa"), SubResource("Resource_ca6ba"), SubResource("Resource_ma72f")])
 
-[node name="CanalHouses3" type="Node3D" parent="." unique_id=436844107]
+[node name="CanalHouses3" type="Node3D" parent="." unique_id=499442048]
 
-[node name="Kit" type="Node3D" parent="CanalHouses3" unique_id=1471588271]
+[node name="Kit" type="Node3D" parent="CanalHouses3" unique_id=1977701694]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_751yl"), SubResource("Resource_lngfc"), SubResource("Resource_5amrq")])
 
-[node name="CanalHouses4" type="Node3D" parent="." unique_id=104133026]
+[node name="CanalHouses4" type="Node3D" parent="." unique_id=572357392]
 
-[node name="Kit" type="Node3D" parent="CanalHouses4" unique_id=98754695]
+[node name="Kit" type="Node3D" parent="CanalHouses4" unique_id=1250737159]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_s03pb"), SubResource("Resource_45qj7"), SubResource("Resource_vx4mh")])
 
-[node name="EastWarehouses" type="Node3D" parent="." unique_id=961920098]
+[node name="EastWarehouses" type="Node3D" parent="." unique_id=1238734608]
 
-[node name="Kit" type="Node3D" parent="EastWarehouses" unique_id=417736586]
+[node name="Kit" type="Node3D" parent="EastWarehouses" unique_id=25451852]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_o6bmm"), SubResource("Resource_aouy6"), SubResource("Resource_emeii")])
 
-[node name="ChandlerShop" type="Node3D" parent="." unique_id=1750003312]
+[node name="ChandlerShop" type="Node3D" parent="." unique_id=1329736861]
 
-[node name="Kit" type="Node3D" parent="ChandlerShop" unique_id=1515954470]
+[node name="Kit" type="Node3D" parent="ChandlerShop" unique_id=1492192289]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_dk7r4"), SubResource("Resource_sbje5"), SubResource("Resource_lqwox")])
 
-[node name="Tenement" type="Node3D" parent="." unique_id=248702077]
+[node name="Tenement" type="Node3D" parent="." unique_id=2128743511]
 
-[node name="Kit" type="Node3D" parent="Tenement" unique_id=1424495471]
+[node name="Kit" type="Node3D" parent="Tenement" unique_id=222415793]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_y52u7"), SubResource("Resource_8nefk"), SubResource("Resource_j0fmx")])
 
-[node name="Tavern" type="Node3D" parent="." unique_id=2014207694]
+[node name="Tavern" type="Node3D" parent="." unique_id=492597380]
 
-[node name="Kit" type="Node3D" parent="Tavern" unique_id=1239869463]
+[node name="Kit" type="Node3D" parent="Tavern" unique_id=1721111993]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_y6103"), SubResource("Resource_6u747"), SubResource("Resource_ibnhl")])
 
-[node name="FishWarehouse" type="Node3D" parent="." unique_id=1210355415]
+[node name="FishWarehouse" type="Node3D" parent="." unique_id=949560800]
 
-[node name="Kit" type="Node3D" parent="FishWarehouse" unique_id=517854515]
+[node name="Kit" type="Node3D" parent="FishWarehouse" unique_id=1469992693]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_7t87o"), SubResource("Resource_rshv6"), SubResource("Resource_h5jfh")])
 
-[node name="BondedWarehouse" type="Node3D" parent="." unique_id=137538237]
+[node name="BondedWarehouse" type="Node3D" parent="." unique_id=1974971442]
 
-[node name="Kit" type="Node3D" parent="BondedWarehouse" unique_id=901535276]
+[node name="Kit" type="Node3D" parent="BondedWarehouse" unique_id=262427830]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_17cu6"), SubResource("Resource_hj6o0"), SubResource("Resource_1caoj")])
 
-[node name="Mansion" type="Node3D" parent="." unique_id=1977504322]
+[node name="Mansion" type="Node3D" parent="." unique_id=896726306]
 
-[node name="Kit" type="Node3D" parent="Mansion" unique_id=200959939]
+[node name="Kit" type="Node3D" parent="Mansion" unique_id=519231852]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_lny22"), SubResource("Resource_cw3dq"), SubResource("Resource_8adg5")])
 
-[node name="CarriageHouse" type="Node3D" parent="." unique_id=1637688944]
+[node name="CarriageHouse" type="Node3D" parent="." unique_id=701547356]
 
-[node name="Kit" type="Node3D" parent="CarriageHouse" unique_id=2063436457]
+[node name="Kit" type="Node3D" parent="CarriageHouse" unique_id=1676217244]
 script = ExtResource("2_eec25")
 pieces = Array[ExtResource("3_5inno")]([SubResource("Resource_xdyne"), SubResource("Resource_as7hl"), SubResource("Resource_wr63f")])

@@ -9,6 +9,8 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, skip
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 // Радиус мазка в пикселях (при 1080p хорошо смотрится 2–4).
 uniform int radius : hint_range(0, 6) = 3;
+// Сила фильтра: 0 — исходная картинка, 1 — полностью «мазками».
+uniform float strength : hint_range(0.0, 1.0) = 1.0;
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.35;
 uniform float vignette_softness : hint_range(0.1, 2.0) = 0.8;
 
@@ -35,10 +37,9 @@ vec4 sector(vec2 uv, vec2 texel, ivec2 from, ivec2 to) {
 
 void fragment() {
 	vec2 texel = 1.0 / VIEWPORT_SIZE;
-	vec3 color;
-	if (radius == 0) {
-		color = textureLod(screen_texture, SCREEN_UV, 0.0).rgb;
-	} else {
+	vec3 original = textureLod(screen_texture, SCREEN_UV, 0.0).rgb;
+	vec3 color = original;
+	if (radius > 0 && strength > 0.0) {
 		vec4 s0 = sector(SCREEN_UV, texel, ivec2(-radius, -radius), ivec2(0, 0));
 		vec4 s1 = sector(SCREEN_UV, texel, ivec2(0, -radius), ivec2(radius, 0));
 		vec4 s2 = sector(SCREEN_UV, texel, ivec2(-radius, 0), ivec2(0, radius));
@@ -47,7 +48,7 @@ void fragment() {
 		if (s1.a < best.a) { best = s1; }
 		if (s2.a < best.a) { best = s2; }
 		if (s3.a < best.a) { best = s3; }
-		color = best.rgb;
+		color = mix(original, best.rgb, strength);
 	}
 	vec2 centered = SCREEN_UV - 0.5;
 	float vignette = 1.0 - vignette_strength * smoothstep(0.2, 0.2 + vignette_softness, length(centered) * 1.4);

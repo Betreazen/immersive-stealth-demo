@@ -11,7 +11,7 @@ gradient = SubResource("Gradient_vre3c")
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_bp5ml"]
 panorama = ExtResource("1_lnuga")
-energy_multiplier = 0.35
+energy_multiplier = 0.3
 
 [sub_resource type="Sky" id="Sky_ltii0"]
 sky_material = SubResource("PanoramaSkyMaterial_bp5ml")
@@ -21,24 +21,27 @@ radiance_size = 1
 background_mode = 2
 sky = SubResource("Sky_ltii0")
 ambient_light_source = 3
-ambient_light_energy = 1.1
+ambient_light_energy = 0.75
 reflected_light_source = 2
 tonemap_mode = 4
-tonemap_exposure = 1.35
+tonemap_exposure = 1.45
+ssr_enabled = true
+ssr_max_steps = 40
+ssr_depth_tolerance = 0.4
 ssao_enabled = true
 ssao_radius = 1.2
 ssao_intensity = 1.8
 glow_enabled = true
-glow_intensity = 0.7
-glow_bloom = 0.06
-glow_hdr_threshold = 0.9
+glow_intensity = 0.8
+glow_bloom = 0.08
+glow_hdr_threshold = 0.95
 fog_enabled = true
 fog_light_color = Color(0.1, 0.13, 0.2, 1)
 fog_density = 0.006
 fog_aerial_perspective = 0.3
 fog_sky_affect = 0.55
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.008
+volumetric_fog_density = 0.011
 volumetric_fog_albedo = Color(0.55, 0.62, 0.78, 1)
 volumetric_fog_anisotropy = 0.5
 volumetric_fog_length = 80.0
