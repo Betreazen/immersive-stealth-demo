@@ -176,6 +176,8 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 - **TOML:** `abilities.toml [mantle]`: `auto_vault_max_height`, `auto_vault_min_speed`.
 - **Тесты:** юнит `vault_over_waist_high_crate_at_run`, `no_vault_when_walking`,
   `no_vault_over_tall_wall`; интеграция `test_run_vaults_over_crate_without_jump`.
+- **Шум (Р46):** перемахивание — минорный, 2 м; заодно забирание на уступ (`traversal`, есть) —
+  минорный, 1,5 м. Тесты `vault_emits_minor_noise`, `mantle_emits_minor_noise`.
 - **Приёмка:** бег в ящик 1 м — перелез без остановки; ходьба в ящик — упор.
 
 ### Т05. Значок тревоги с фазами — S, желат.
@@ -260,8 +262,16 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 - **TOML:** `player.toml [carry]` (`speed_factor`, `pickup_time`, `drop_time`); `perception.toml
   [targets.body]` — множители для укрытий; `noise.toml [events] body_drop_soft`, `body_throw`
   + классы угрозы.
+- **Поведение и числа (Р42, Р43, Р48):**
+  - тело опустить в воду — `body_water_soft`, минорный, 3 м; бросить в воду — как `body_throw`,
+    мажорный, 6 м; тело в любой воде спрятано;
+  - шаги с телом: радиус ходьбы ×1,3; присед с телом разрешён, шаг 1,5 м (не бесшумно); бег,
+    телепорт и подкат запрещены;
+  - находка тела несёт вид тела (убит или оглушён); на поведение охраны вид не влияет — только
+    на реплику и счёт.
 - **Тесты:** юнит `hidden_body_is_invisible`, `body_in_shadow_is_dimmer`, `carry_forbids_blink`,
-  `thrown_body_is_major_noise`.
+  `thrown_body_is_major_noise`, `body_lowered_into_water_is_minor_noise`,
+  `carry_steps_are_louder`, `crouch_carry_is_not_silent`, `body_found_reports_kind`.
 
 ### Т11. Тела: перенос и прятки — L, обяз.
 
@@ -281,14 +291,27 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   `game/features/player/throw_ability.gd`, дуга `throw_arc.gd`.
 - **TOML:** `noise.toml [events] impact_glass`, `impact_stone`, `[threat] … = "lure"`;
   `perception.toml [profiles.*.hearing] lure_cap`; `abilities.toml [throw]` (`speed`, `max_carry`).
-- **Тесты:** юнит `lure_never_starts_search`, `lure_sends_guard_to_impact`; интеграция
-  `test_bottle_lures_gate_sentry`.
+- **Приманка пуста (Р49):** дойдя до точки, охранник осматривается `lure_inspect_time` = 3 с; не
+  увидел игрока — событие «пусто», реплика, возврат к патрулю, подозрение спадает обычным путём.
+  Поле — `guards.toml [behaviours.*] lure_inspect_time`.
+- **Тесты:** юнит `lure_never_starts_search`, `lure_sends_guard_to_impact`,
+  `empty_lure_returns_to_patrol`; интеграция `test_bottle_lures_gate_sentry`.
 - **Ассеты:** бутылка, камень (CC0 или свои), звуки разбития.
 
 ### Т13. Система звука и шаги по поверхностям — M, обяз.
 
-- **Ядро:** `noise.rs`: `pub enum Surface { Stone, Wood, Metal, Slate, Water }`,
+- **Ядро:** `noise.rs`: `pub enum Surface { Stone, Wood, Metal, Slate, Water, Carpet }`,
   `footstep_radius(gait, surface, t)` — поверхность меняет радиус шага (правило!).
+- **Поведение и числа (Р44, Р45, Р46, звук за стеной):**
+  - множитель радиуса шага: камень 1,0; дерево 1,1; металл 1,4; шифер 0,9; вода 1,2; ковёр 0,5;
+    шаг по пожарной лестнице — как ходьба по металлу;
+  - музыка «подозрение» — только от охранников ближе 30 м по прямой (`audio.toml
+    music_suspicion_radius`); тревога и поиск — от любого; найденное тело → «поиск» без удара
+    «замечен»;
+  - звук за стеной для игрока качественно совпадает с глушением слуха охраны (тот же
+    `occlusion_factor`).
+- **Тесты (добавить):** `carpet_is_quietest`, `far_suspicious_guard_does_not_start_tension_music`,
+  `body_found_goes_to_search_music_without_spotted_sting`.
 - **Godot:** `game/features/audio/audio_service.gd` (в `GameContext`), шины `Master/SFX/Ambience/
   Voice/Music` (`game/default_bus_layout.tres`), ресурс `SoundBank` (событие → набор вариантов),
   `music_director.gd` (музыка по наивысшей тревоге); у `Block` экспорт `surface`.
@@ -305,8 +328,13 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 - **Godot:** `game/features/audio/masking_source.gd` (кран, удар часов башни, прибой) со звуком и
   видимым циклом.
 - **TOML:** `noise.toml [masking.*]`.
+- **Поведение и числа (Р51):** фазы предупреждение → работа → покой — события ядра, звук идёт по
+  ним; глушит только в фазе работы и только минорный шум. Кран: 3 / 12 / 30 с, зона 14 м. Часы
+  башни: 2 / 11 с, раз в 90 с, зона 35 м. Прибой: 1 / 2 с, волна каждые 7–9 с по заданному списку,
+  зона 8 м от кромки.
 - **Тесты:** юнит `footsteps_masked_while_active`, `not_masked_between_cycles`,
-  `major_noise_not_masked`; интеграция `test_running_under_crane_is_not_heard`.
+  `major_noise_not_masked`, `warning_phase_does_not_mask`, `surf_sequence_is_deterministic`;
+  интеграция `test_running_under_crane_is_not_heard`.
 
 ### Т15. Система реплик охраны — M, обяз.
 
@@ -315,7 +343,12 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 - **Godot:** `game/features/guard/bark_player.gd` (AudioStreamPlayer3D), субтитры
   `game/ui/hud/subtitles.gd`.
 - **TOML:** `guards.toml [barks]` (`per_guard_cooldown`, `global_cooldown`, `chance`).
-- **Тесты:** юнит `bark_on_suspicious_transition`, `no_repeat_same_line`, `cooldown_respected`;
+- **Поведение (Р47, Р48, Р50):** запрос реплики знает причину перехода (зрение, минорный звук,
+  приманка, крик союзника, найденное тело, бой, колокол) и вид найденного тела; реплика
+  выбирается по причине, без строки для причины — общая. «Проверь крыши!» — только при облаве с
+  пометкой «к крышам» (Т23). У субтитров — стрелка направления на говорящего.
+- **Тесты:** юнит `bark_on_suspicious_transition`, `no_repeat_same_line`, `cooldown_respected`,
+  `bark_uses_cause_specific_line`, `falls_back_to_generic_line`, `roof_line_only_on_roof_sweep`;
   интеграция `test_suspicious_guard_shows_subtitle`.
 - **Строки:** ключи `BARK_*` в `strings.csv` (текст — Н07).
 
@@ -337,7 +370,8 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   тьма не помогает. Тела (Т10) берут тот же множитель.
 - **Godot:** `game/features/stealth/light_field.gd` (в `GameContext`): источники берутся из
   готовых светильников уровня — `PropFixture.get_light()` (`game/features/level_kit/prop_fixture.gd`)
-  с настройками `LampPreset`, плюс группа `stealth_light` для прочих, освещённость точки = затухание по дальности × луч тени; бюджет лучей за кадр;
+  с настройками `LampPreset`, плюс группа `stealth_light` для прочих; освещённость точки =
+  затухание по дальности × луч тени; бюджет лучей за кадр;
   индикатор `game/ui/hud/light_indicator.gd`.
 - **TOML:** `perception.toml [light]` (`dark_threshold`, `dark_factor`, `always_seen_distance`);
   `simulation.toml [light] max_rays_per_tick`.
@@ -401,7 +435,11 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   повторов, включает точки у подъёмов на крыши.
 - **Слой gdext:** фасад `GuardSquad` (через `GameContext`).
 - **TOML:** `guards.toml [search] points_per_guard, min_spacing`.
-- **Тесты:** юнит `two_guards_get_different_points`, `points_include_roof_access`; интеграция
+- **Облава к крышам (Р50):** если последняя известная позиция выше земли на 2 м и больше или
+  контакт потерян сразу после телепорта вверх — точки у подъёмов на крыши и пометка «к крышам»
+  (по ней звучит «Проверь крыши!», Т15).
+- **Тесты:** юнит `two_guards_get_different_points`, `points_include_roof_access`,
+  `roof_sweep_when_last_seen_high`, `no_roof_sweep_on_ground_contact`; интеграция
   `test_search_spreads_guards`.
 
 ### Т24. Маркер цели — S, желат.
@@ -409,8 +447,6 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 - **Godot:** `game/ui/hud/objective_marker.gd`; по умолчанию выключен; настройка игрока в
   `user://settings.cfg` (не баланс).
 - **Тесты:** интеграция `test_marker_hidden_by_default`.
-
----
 
 ### Т32. Цель уходит в укрытие при тревоге — M, обяз.
 
@@ -425,6 +461,8 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   `test_target_runs_to_refuge_on_alarm` (тестовая сцена; в гавани — после Н01).
 - **Приёмка:** после тревоги цель в укрытии, миссия не провалена, в укрытие ведут минимум два пути
   (ключ, окно или люк — требование к Н01).
+
+---
 
 ## Блок К4. Бой и способности
 
@@ -445,8 +483,11 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   и углу (без физических хитбоксов).
 - **TOML:** новый `combat.toml`: `[player]`, `[guards.guard.attacks.fast]`,
   `[guards.guard.attacks.heavy]`, `[parry]`, `[tokens]`.
+- **Шум боя (Р41):** `combat_clash` — мажорный, 12 м, при блоке, парировании и попадании
+  клинком; замах и промах не шумят.
 - **Тесты:** юнит `parry_in_window_opens_guard`, `late_parry_takes_damage`,
-  `block_reduces_fast_attack`, `only_max_attackers_strike`, `opened_guard_accepts_finisher`.
+  `block_reduces_fast_attack`, `only_max_attackers_strike`, `opened_guard_accepts_finisher`,
+  `clash_emits_major_noise`, `whiff_is_silent`.
 - **Приёмка:** симуляция в тесте «1×1 по скрипту парирования — игрок выживает; 1×3 — нет».
 
 ### Т27. Бой: исполнение — L, обяз.
