@@ -44,7 +44,7 @@ uv venv --seed --python 3.12 <data>\music-skill\.venv
 |---|---|
 | Источник | набор FSD50K (CC0-записи), отбор скилла `sound-effects` v0.5.0: `sfx.py samples --download-fsd50k` |
 | Где | данные `<data>\sfx-skill\fsd50k-data`, библиотека `<data>\sfx-skill\library` (не путь по умолчанию: команды скилла запускать с `--library <data>\sfx-skill\library` или с переменной `SFX_SKILL_LIBRARY`) |
-| Как | под `<pc-lock>\heavy.lock` (сессия `game-engine-sound`), в один поток |
+| Как | под общим замком ПК (сессия `game-engine-sound`) |
 | Состояние | **готово** 2026-12-14: 3 пакета `fsd50k-cc0-01..03` (2,87 ГБ) сверены по SHA-256, импортировано 6 718 записей (только CC0), библиотека ≈ 4,3 ГБ |
 
 В игру попадают только готовые звуки, с записью происхождения рядом с файлом (`SOURCES.md` в папке)
@@ -67,7 +67,7 @@ PyTorch на диске не дублируется.
 | `<data>\tts\venv-chatterbox` | `chatterbox-tts==0.1.7` | 2.6.0 (CUDA 12.4) | `ResembleAI/chatterbox` | MIT |
 | — | ElevenLabs API, модель `eleven_v3` | — | готовые голоса premade: Callum, Liam, Daniel | тариф Creator, коммерческое использование разрешено |
 
-- Python 3.12.13 (uv), веса — `<data>\tts\hf` (`HF_HOME`), не больше 4 параллельных загрузок.
+- Python 3.12.13 (uv), веса — `<data>\tts\hf` (`HF_HOME`), загрузки без ограничения потоков.
 - Точные версии пакетов — `<data>\tts\records\freeze-<окружение>.txt`, коммиты весов и лицензии по
   тегам — `<data>\tts\records\weights.json` (заполняются установкой; сводка — ниже после установки).
 - Ключ ElevenLabs — только в пользовательской переменной окружения `ELEVENLABS_API_KEY`; скрипты

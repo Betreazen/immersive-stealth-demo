@@ -20,8 +20,8 @@
 | Инструменты | `tools/`, `game/levels/*/tools/`, `tools/blender/` | Сборка расширения, генераторы уровня и вариантов оформления, генератор фасадного кита в Blender |
 
 - Рабочее пространство Cargo: два крейта, `unsafe_code = "deny"`, clippy `all = warn` (`rust/Cargo.toml:1-22`).
-- `tools/cargo.sh` берёт замок `<pc-lock>\heavy.lock` и ограничивает cargo 4 потоками
-  (`tools/cargo.sh:7-31`). `tools/build_extension.sh` собирает `stealth_godot` и копирует библиотеку в
+- `tools/cargo.sh` запускает cargo через `tools/heavy.sh` как задачу вида `cpu` общего замка ПК
+  (`<pc-lock>\heavy.ps1`), потоки не ограничены. `tools/build_extension.sh` собирает `stealth_godot` и копирует библиотеку в
   `game/bin/` (`tools/build_extension.sh:13-23`).
 - Расширение объявлено как перезагружаемое для Windows, Linux и macOS (`game/stealth.gdextension:3-12`).
 - Двоичные ассеты хранятся в LFS: модели, текстуры, звук, шрифты (`.gitattributes:6-22`). Сейчас в LFS

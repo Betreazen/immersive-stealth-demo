@@ -49,7 +49,7 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 - Сложность одна (Р33), но числа TOML должны допускать пресеты сложности поверх базовых файлов с той
   же проверкой — не закладывать решений, которые это исключают.
 - Имена, персонажи, тексты и арт серии Dishonored не переносятся.
-- Сборка Rust — только через `tools/cargo.sh` (замок тяжёлых задач, 4 потока).
+- Сборка Rust — только через `tools/cargo.sh` (общий замок ПК, вид `cpu`, без предела потоков).
 - Проверка перед коммитом: `tools/cargo.sh test --workspace`, `tools/cargo.sh clippy --workspace
   --all-targets`, `godot --headless --path game --import`, `godot --headless --path game -s
   res://tests/run_tests.gd`, `godot --headless --path game -s res://tests/harbor_level_tests.gd`.

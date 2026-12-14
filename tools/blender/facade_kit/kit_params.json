@@ -248,7 +248,7 @@
     "resolution": [1600, 900],
     "eevee_samples": 48,
     "cycles_samples": 48,
-    "cycles_threads": 4,
+    "cycles_threads": 0,
     "hdri": "game/assets/third_party/polyhaven/hdri/kloppenheim_07_puresky/kloppenheim_07_puresky_2k.hdr",
     "hdri_strength": 0.06,
     "moon_strength": 0.5, "exposure": 1.5, "moon_color": [0.55, 0.66, 1.0], "moon_angle_deg": [-50, 0, -30],

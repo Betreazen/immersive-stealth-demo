@@ -285,8 +285,12 @@ def setup_world(engine):
     else:
         sc.cycles.samples = pv["cycles_samples"]
         sc.cycles.use_denoising = True
-        sc.render.threads_mode = "FIXED"
-        sc.render.threads = pv["cycles_threads"]
+        # 0 — все ядра (предела потоков на этом ПК нет), иначе — ровно столько.
+        if pv["cycles_threads"] > 0:
+            sc.render.threads_mode = "FIXED"
+            sc.render.threads = pv["cycles_threads"]
+        else:
+            sc.render.threads_mode = "AUTO"
     sc.render.resolution_x, sc.render.resolution_y = pv["resolution"]
     sc.render.image_settings.file_format = "PNG"
     sc.render.resolution_percentage = int(SCALE[0])
