@@ -1,28 +1,58 @@
 class_name FirstPersonCamera
 extends Node3D
-## Голова игрока: наклон камеры по вертикали, высота глаз, выглядывание из-за угла и «рывок» поля зрения.
+## Голова игрока: геймплейные глаза и камера для показа.
 ##
-## Поворот по горизонтали делает само тело игрока, голова — только по вертикали.
+## Узлы `Head` (этот) и `Lean` — геймплей: точка глаз без покачивания, тангаж прицела, выглядывание.
+## Телепорт и тихое убийство берут глаза и прицел отсюда, поэтому решения не дрожат в такт шагам.
+##
+## `Camera` — только показ: `top_level`, встроенная интерполяция выключена. Каждый кадр в `_process`
+## камера собирается из интерполированной позиции тела, текущего поворота мыши (без задержки на тик
+## физики) и двух последних физических поз ощущений (`ViewFeel`), смешанных по
+## `Engine.get_physics_interpolation_fraction()`. Так движение плавное на мониторах 120/144 Гц.
+
+## Доступность: множитель покачивания, проседания и крена (0 — выключено). Настройка игрока, не баланс.
+@export_range(0.0, 1.0) var head_bob_scale: float = 1.0
+## Доступность: эффекты поля зрения (бег, присед, рывок телепорта).
+@export var fov_effects: bool = true
 
 @onready var _lean: Node3D = %Lean
 @onready var _camera: Camera3D = %Camera
 
 var _camera_tuning: CameraTuningView
-var _body_tuning: BodyTuningView
+var _body: Node3D
 var _pitch: float = 0.0
 var _lean_amount: float = 0.0
 var _fov_kick_deg: float = 0.0
 var _fov_tween: Tween
+## Сдвиг рысканья плавным поворотом тела в последнем физическом кадре (мышь сюда не входит).
+var _turn_step: float = 0.0
+## Две последние физические позы показа.
+var _previous := ViewSample.new()
+var _current := ViewSample.new()
 
 
-func configure(camera_tuning: CameraTuningView, body_tuning: BodyTuningView) -> void:
-	var first_time := _camera_tuning == null
+## Поза камеры в осях тела за один физический кадр.
+class ViewSample:
+	## Точка камеры относительно ступней в осях тела (высота глаз, выглядывание, ощущения).
+	var local: Vector3 = Vector3.ZERO
+	var pitch: float = 0.0
+	var roll: float = 0.0
+	var fov: float = 0.0
+
+	func copy_from(other: ViewSample) -> void:
+		local = other.local
+		pitch = other.pitch
+		roll = other.roll
+		fov = other.fov
+
+
+## `body` — тело игрока: его поворот по горизонтали — это рысканье взгляда.
+func configure(camera_tuning: CameraTuningView, body: Node3D) -> void:
 	_camera_tuning = camera_tuning
-	_body_tuning = body_tuning
-	_camera.fov = _camera_tuning.fov_deg
-	# При перечитывании настроек высоту глаз плавно подводит update_view, иначе камера дёрнется.
-	if first_time:
-		position.y = _body_tuning.stand_eye_height
+	_body = body
+	if _current.fov <= 0.0:
+		_current.fov = _camera_tuning.fov_deg
+		_previous.fov = _camera_tuning.fov_deg
 
 
 ## Поворот взгляда мышью: рысканье — телу `body`, тангаж — голове.
@@ -36,28 +66,57 @@ func apply_look(relative: Vector2, body: Node3D) -> void:
 	rotation.x = _pitch
 
 
-## Плавно подстраивает высоту глаз и выглядывание. `lean_limits` — сколько места слева и справа (м).
-func update_view(delta: float, crouching: bool, lean_input: float, lean_limits: Vector2) -> void:
+## Физический кадр: высота глаз, выглядывание и новая поза показа. `lean_limits` — сколько места
+## слева и справа (м), `feel` — ощущения камеры, уже посчитанные на этом кадре, `turn_step` — на
+## сколько плавный поворот тела сдвинул рысканье в этом кадре.
+func update_view(delta: float, lean_input: float, lean_limits: Vector2, feel: ViewFeel, turn_step: float) -> void:
 	if _camera_tuning == null:
 		return
-	var target_eye := _body_tuning.crouch_eye_height if crouching else _body_tuning.stand_eye_height
-	var eye_span := _body_tuning.stand_eye_height - _body_tuning.crouch_eye_height
-	position.y = move_toward(position.y, target_eye, eye_span / _body_tuning.stance_transition_time * delta)
+	position.y = feel.eye_height()
 
 	var weight := 1.0 - exp(-_camera_tuning.lean_speed * delta)
 	_lean_amount = lerpf(_lean_amount, clampf(lean_input, -1.0, 1.0), weight)
 	var offset := _lean_amount * _camera_tuning.lean_distance
 	_lean.position.x = clampf(offset, -lean_limits.x, lean_limits.y)
 	_lean.rotation.z = -_lean_amount * deg_to_rad(_camera_tuning.lean_roll_deg)
-	_camera.fov = _camera_tuning.fov_deg + _fov_kick_deg
+
+	_previous.copy_from(_current)
+	_current.local = Vector3(_lean.position.x, position.y, 0.0) + feel.offset() * head_bob_scale
+	_current.pitch = feel.pitch() * head_bob_scale
+	_current.roll = _lean.rotation.z + feel.roll() * head_bob_scale
+	_current.fov = _camera_tuning.fov_deg + (feel.fov_add() + _fov_kick_deg if fov_effects else 0.0)
+	_turn_step = turn_step
 
 
-## Кратко расширяет поле зрения (ощущение скорости при телепорте).
+## Сбрасывает интерполяцию позы (спавн, перенос игрока).
+func snap_to_body() -> void:
+	if _current.local == Vector3.ZERO:
+		# Ещё не было физического кадра: камера сразу на высоте глаз, а не у ступней.
+		_current.local = Vector3(0.0, position.y, 0.0)
+	_previous.copy_from(_current)
+
+
+func _process(_delta: float) -> void:
+	if _body == null:
+		return
+	var fraction := Engine.get_physics_interpolation_fraction()
+	# Мышь поворачивает тело сразу (без задержки на тик), а плавный поворот тела идёт в физическом
+	# кадре: его последний шаг растягивается на время между кадрами.
+	var yaw := _body.global_rotation.y - _turn_step * (1.0 - fraction)
+	var local := _previous.local.lerp(_current.local, fraction)
+	var origin := _body.get_global_transform_interpolated().origin + Basis(Vector3.UP, yaw) * local
+	var pitch := _pitch + lerpf(_previous.pitch, _current.pitch, fraction)
+	var roll := lerpf(_previous.roll, _current.roll, fraction)
+	_camera.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)), origin)
+	_camera.fov = lerpf(_previous.fov, _current.fov, fraction)
+
+
+## Кратко расширяет поле зрения (ощущение скорости при телепорте). Твин идёт в физическом кадре.
 func kick_fov(degrees: float, duration: float) -> void:
 	if _fov_tween != null:
 		_fov_tween.kill()
 	_fov_kick_deg = degrees
-	_fov_tween = create_tween()
+	_fov_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_fov_tween.tween_property(self, ^"_fov_kick_deg", 0.0, duration).set_ease(Tween.EASE_OUT)
 
 
@@ -68,9 +127,16 @@ func reset_lean() -> void:
 	_lean.rotation.z = 0.0
 
 
+## Глаза для геймплея: без покачивания и интерполяции.
 func eye_position() -> Vector3:
-	return _camera.global_position
+	return _lean.global_position
 
 
+## Прицел для геймплея: рысканье тела и тангаж головы, без ощущений камеры.
 func aim_direction() -> Vector3:
-	return -_camera.global_basis.z
+	return -global_basis.z
+
+
+## Камера показа (для тестов и отладки).
+func view_camera() -> Camera3D:
+	return _camera

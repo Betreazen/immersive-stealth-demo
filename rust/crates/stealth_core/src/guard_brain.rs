@@ -57,6 +57,8 @@ pub struct GuardIntent {
     pub speed: f32,
     /// Куда смотреть. `None` — по направлению движения.
     pub look_at: Option<Vec3>,
+    /// Скорость поворота, °/с: на звук и при проверке медленнее, чем в патруле и погоне.
+    pub turn_speed: f32,
     /// Крикнуть союзникам «тревога» на этом кадре.
     pub shout: bool,
     /// Нарушитель пойман.
@@ -129,6 +131,11 @@ impl GuardBrain {
             AwarenessState::Unaware => self.patrol(b, input),
         };
         intent.shout = shout;
+        intent.turn_speed = if self.mode == GuardMode::Investigate {
+            b.alert_turn_speed_deg
+        } else {
+            b.turn_speed_deg
+        };
         intent
     }
 
@@ -156,6 +163,7 @@ impl GuardBrain {
             move_target: a.focus,
             speed: b.chase_speed,
             look_at: a.focus,
+            turn_speed: b.turn_speed_deg,
             shout: false,
             catch_intruder,
         }
@@ -223,7 +231,10 @@ impl GuardBrain {
         let dt = input.dt;
         let (next, move_target, look_at) = match (self.investigate, focus) {
             (InvestigatePhase::React { left }, _) if left > dt => {
-                (InvestigatePhase::React { left: left - dt }, None, focus)
+                // «Хм?»: сначала замер без поворота, потом медленный поворот к источнику.
+                let frozen = b.reaction_delay - left < b.hear_turn_delay;
+                let look = if frozen { None } else { focus };
+                (InvestigatePhase::React { left: left - dt }, None, look)
             }
             (InvestigatePhase::React { .. }, Some(f)) => {
                 (InvestigatePhase::Approach, Some(f), None)
@@ -335,6 +346,7 @@ const fn idle() -> GuardIntent {
         move_target: None,
         speed: 0.0,
         look_at: None,
+        turn_speed: 0.0,
         shout: false,
         catch_intruder: false,
     }
@@ -409,10 +421,26 @@ mod tests {
         let first = brain.think(&b, &input(s, Vec3::ZERO));
         assert_eq!(first.mode, GuardMode::Investigate);
         assert_eq!(first.move_target, None, "сначала замирает");
-        assert_eq!(first.look_at, Some(noise));
+        assert_eq!(first.look_at, None, "и не поворачивается сразу");
+        assert_eq!(first.turn_speed, b.alert_turn_speed_deg);
+
+        let frozen_steps = (b.hear_turn_delay / DT).ceil() as usize;
+        let mut last = first;
+        for _ in 0..frozen_steps {
+            last = brain.think(&b, &input(s, Vec3::ZERO));
+        }
+        assert_eq!(last.move_target, None);
+        assert_eq!(
+            last.look_at,
+            Some(noise),
+            "после паузы медленно поворачивается"
+        );
+        assert!(
+            last.turn_speed < b.turn_speed_deg,
+            "на звук медленнее, чем в погоне"
+        );
 
         let steps = (b.reaction_delay / DT).ceil() as usize + 1;
-        let mut last = first;
         for _ in 0..steps {
             last = brain.think(&b, &input(s, Vec3::ZERO));
         }
@@ -431,6 +459,10 @@ mod tests {
 
         let first = brain.think(&b, &input(s, Vec3::ZERO));
         assert_eq!(first.mode, GuardMode::Chase);
+        assert_eq!(
+            first.turn_speed, b.turn_speed_deg,
+            "в погоне — полная скорость поворота"
+        );
         assert!(first.shout);
         assert!(!first.catch_intruder);
         assert!(

@@ -11,11 +11,13 @@ behaviour = "noble"
 
 [behaviours.guard]
 patrol_speed = 1.5
-investigate_speed = 2.0
-search_speed = 3.2
+investigate_speed = 1.6
+search_speed = 2.6
 chase_speed = 5.8             # медленнее бега игрока: от погони можно уйти
-turn_speed_deg = 300.0
-reaction_delay = 0.9          # замирает и смотрит, прежде чем пойти проверять
+turn_speed_deg = 300.0        # патруль и погоня
+hear_turn_delay = 0.5         # услышав звук, стоит столько, не поворачиваясь (часть reaction_delay)
+alert_turn_speed_deg = 110.0  # поворот на звук и при проверке
+reaction_delay = 1.2          # замирает и смотрит, прежде чем пойти проверять
 investigate_look_time = 4.0
 search_point_count = 4
 search_radius = 7.0
@@ -30,6 +32,8 @@ investigate_speed = 1.4
 search_speed = 2.0
 chase_speed = 3.5
 turn_speed_deg = 200.0
+hear_turn_delay = 0.6
+alert_turn_speed_deg = 90.0
 reaction_delay = 1.4
 investigate_look_time = 3.0
 search_point_count = 2

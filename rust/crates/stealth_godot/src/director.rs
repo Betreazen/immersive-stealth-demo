@@ -18,7 +18,7 @@ use stealth_core::awareness::{AwarenessState, Stimulus};
 use stealth_core::config::{GameTuning, PerceptionProfile, TargetKind, VisionTuning};
 use stealth_core::glam::Vec3;
 use stealth_core::hearing;
-use stealth_core::noise::{Noise, NoiseEvent, NoiseMeaning};
+use stealth_core::noise::{Noise, NoiseEvent, NoiseMeaning, NoiseThreat};
 use stealth_core::scheduler::RoundRobinScheduler;
 use stealth_core::vision::{self, Eye, VisibleSample};
 
@@ -147,13 +147,15 @@ impl StealthDirector {
         self.targets.retain(|t| *t != target);
     }
 
-    /// Подозрительный шум заданного радиуса: шаги, приземление. `kind` — метка для отладки.
+    /// Подозрительный шум заданного радиуса: шаги, приземление. `kind` — вид шума: по нему
+    /// `noise.toml` → `[threat]` задаёт класс угрозы (минорный или мажорный).
     #[func(gd_self)]
     fn emit_noise(mut this: Gd<Self>, position: Vector3, radius: f32, kind: StringName) {
+        let threat = this.bind_mut().threat_of(&kind);
         let noise = Noise {
             position: to_vec3(position),
             radius,
-            meaning: NoiseMeaning::Suspicious,
+            meaning: NoiseMeaning::Suspicious { threat },
         };
         this.bind_mut().queue(noise, None);
         Self::announce(&mut this, position, radius, &kind);
@@ -165,10 +167,11 @@ impl StealthDirector {
         let Some(radius) = this.bind().event_radius(&event) else {
             return;
         };
+        let threat = this.bind_mut().threat_of(&event);
         let noise = Noise {
             position: to_vec3(position),
             radius,
-            meaning: NoiseMeaning::Suspicious,
+            meaning: NoiseMeaning::Suspicious { threat },
         };
         this.bind_mut().queue(noise, None);
         Self::announce(&mut this, position, radius, &event);
@@ -217,6 +220,22 @@ impl StealthDirector {
             return None;
         }
         config.bind().tuning().noise.events.get(&key).copied()
+    }
+
+    /// Класс угрозы шума по виду. Неизвестный вид — ошибка в лог (один раз) и класс «мажорный»:
+    /// лучше лишняя настороженность охраны, чем незамеченный шум.
+    fn threat_of(&mut self, kind: &StringName) -> NoiseThreat {
+        let key = kind.to_string();
+        let threat = self
+            .config
+            .as_ref()
+            .and_then(|c| c.bind().tuning().noise.threat.get(&key).copied());
+        threat.unwrap_or_else(|| {
+            self.report_once(format!(
+                "Шум «{key}» без класса угрозы в noise.toml → [threat]"
+            ));
+            NoiseThreat::Major
+        })
     }
 
     fn queue(&mut self, noise: Noise, source: Option<InstanceId>) {
@@ -270,9 +289,10 @@ impl StealthDirector {
                     continue;
                 };
                 s.pending.push(match noise.meaning {
-                    NoiseMeaning::Suspicious => Stimulus::Sound {
+                    NoiseMeaning::Suspicious { threat } => Stimulus::Sound {
                         amount: hearing::suspicion_from(&profile.hearing, intensity),
                         position: noise.position,
+                        threat,
                     },
                     NoiseMeaning::Alarm { intruder_at } => Stimulus::Alarm {
                         position: intruder_at,
@@ -371,7 +391,8 @@ impl StealthDirector {
                 &mut s.known_bodies,
                 &mut stimuli,
             );
-            s.model.update(&profile.awareness, since, &stimuli);
+            s.model
+                .update(&profile.awareness, &profile.hearing, since, &stimuli);
         }
     }
 

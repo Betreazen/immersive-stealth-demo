@@ -1,6 +1,7 @@
 class_name BlinkMarker
 extends MeshInstance3D
 ## Метка места прибытия телепорта. Цвет показывает исход: встать, повиснуть или упасть.
+## Для падения метка стоит там, куда игрок упадёт.
 
 @export var stand_color: Color = Color.WHITE
 @export var hang_color: Color = Color.WHITE
@@ -19,8 +20,11 @@ func show_plan(plan: BlinkPlanView) -> void:
 	if plan == null:
 		visible = false
 		return
-	visible = true
 	global_position = plan.marker
+	if not visible:
+		# Метка появляется на месте, а не «прилетает» из прошлой точки.
+		reset_physics_interpolation()
+	visible = true
 	_material.albedo_color = _color_for(plan.outcome)
 
 

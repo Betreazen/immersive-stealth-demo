@@ -2,6 +2,7 @@
 
 use godot::prelude::*;
 use stealth_core::awareness::AwarenessState;
+use stealth_core::glam::Vec3;
 use stealth_core::guard_brain::{
     BrainInput, GuardBrain as CoreBrain, GuardIntent, GuardMode, PatrolPoint,
 };
@@ -9,6 +10,7 @@ use stealth_core::locomotion::{
     self, BodyContext, Gait, LocomotionInput, LocomotionModel, LocomotionStep,
 };
 use stealth_core::takedown;
+use stealth_core::view_feel::{ViewEvent, ViewFeel as CoreViewFeel, ViewFeelInput, ViewPose};
 
 use crate::config::{GameConfig, log_err};
 use crate::convert::{to_vec3, to_vector3};
@@ -30,13 +32,13 @@ pub struct PlayerMotor {
 #[godot_api]
 impl PlayerMotor {
     #[constant]
-    const GAIT_IDLE: i64 = 0;
+    const GAIT_IDLE: i64 = Gait::Idle.code();
     #[constant]
-    const GAIT_WALK: i64 = 1;
+    const GAIT_WALK: i64 = Gait::Walk.code();
     #[constant]
-    const GAIT_RUN: i64 = 2;
+    const GAIT_RUN: i64 = Gait::Run.code();
     #[constant]
-    const GAIT_SNEAK: i64 = 3;
+    const GAIT_SNEAK: i64 = Gait::Sneak.code();
 
     #[func]
     fn create(config: Gd<GameConfig>) -> Gd<Self> {
@@ -102,12 +104,31 @@ impl PlayerMotor {
     /// 0 — стоит, 1 — идёт, 2 — бежит, 3 — крадётся.
     #[func]
     fn gait(&self) -> i64 {
-        match self.last.map_or(Gait::Idle, |s| s.gait) {
-            Gait::Idle => Self::GAIT_IDLE,
-            Gait::Walk => Self::GAIT_WALK,
-            Gait::Run => Self::GAIT_RUN,
-            Gait::Sneak => Self::GAIT_SNEAK,
-        }
+        self.last.map_or(Gait::Idle, |s| s.gait).code()
+    }
+
+    /// Фаза шага в [0, 1): 0 — момент шага. Для показа.
+    #[func]
+    fn stride_phase(&self) -> f32 {
+        self.last.map_or(0.0, |s| s.stride_phase)
+    }
+
+    /// Какая нога сделала последний шаг.
+    #[func]
+    fn stride_parity(&self) -> bool {
+        self.last.is_some_and(|s| s.stride_parity)
+    }
+
+    /// Скорость удара о землю на последнем кадре, 0 — не приземлялся.
+    #[func]
+    fn landing_impact(&self) -> f32 {
+        self.last.and_then(|s| s.landing_impact).unwrap_or(0.0)
+    }
+
+    /// Желаемая горизонтальная скорость по вводу на последнем кадре, м/с.
+    #[func]
+    fn wish_speed(&self) -> f32 {
+        self.last.map_or(0.0, |s| s.wish_speed)
     }
 
     /// Радиус шума шага на последнем кадре, 0 — шага не было или он бесшумный.
@@ -131,6 +152,124 @@ impl PlayerMotor {
                 let tuning = self.config.bind().tuning();
                 locomotion::exposure(&tuning.player, self.model.crouching(), Gait::Idle)
             }
+        }
+    }
+}
+
+impl PlayerMotor {
+    fn last_step(&self) -> Option<LocomotionStep> {
+        self.last
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ощущения камеры
+// ---------------------------------------------------------------------------------------------
+
+/// Слой ощущений камеры: покачивание, проседание, поле зрения, крен, высота глаз. Вызывается раз в
+/// физический кадр; камера интерполирует две последние позы.
+#[derive(GodotClass)]
+#[class(no_init, base = RefCounted)]
+pub struct ViewFeel {
+    config: Gd<GameConfig>,
+    feel: CoreViewFeel,
+    pose: ViewPose,
+}
+
+#[godot_api]
+impl ViewFeel {
+    #[constant]
+    const EVENT_NONE: i64 = ViewEvent::NONE_CODE;
+    #[constant]
+    const EVENT_HANG_CATCH: i64 = ViewEvent::HANG_CATCH_CODE;
+    /// Подъём на уступ; `event_value` — прогресс 0..1.
+    #[constant]
+    const EVENT_MANTLE: i64 = ViewEvent::MANTLE_CODE;
+    #[constant]
+    const EVENT_BLINK_ARRIVE: i64 = ViewEvent::BLINK_ARRIVE_CODE;
+
+    #[func]
+    fn create(config: Gd<GameConfig>) -> Gd<Self> {
+        Gd::from_object(Self {
+            config,
+            feel: CoreViewFeel::new(),
+            pose: ViewPose::default(),
+        })
+    }
+
+    /// Шаг ощущений. `motor_stepped` — двигала ли модель передвижения тело на этом кадре (на земле);
+    /// иначе походка считается «стоит» и шаги, приземление и прыжок не учитываются.
+    /// `local_velocity` — скорость тела в его осях (x — вправо), `vertical_snap` — скачок по высоте
+    /// от ступени или прилипания к полу, м.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn step(
+        &mut self,
+        motor: Gd<PlayerMotor>,
+        motor_stepped: bool,
+        on_floor: bool,
+        local_velocity: Vector3,
+        vertical_snap: f32,
+        event_code: i64,
+        event_value: f32,
+        delta: f64,
+    ) {
+        let tuning = self.config.bind().tuning();
+        let motor = motor.bind();
+        let last = motor.last_step().filter(|_| motor_stepped);
+        let velocity = to_vec3(local_velocity);
+        let input = ViewFeelInput {
+            gait: last.map_or(Gait::Idle, |s| s.gait),
+            on_floor,
+            crouching: motor.is_crouching(),
+            horizontal_speed: Vec3::new(velocity.x, 0.0, velocity.z).length(),
+            local_velocity: velocity,
+            stride_phase: last.map_or(0.0, |s| s.stride_phase),
+            stride_parity: last.is_some_and(|s| s.stride_parity),
+            landing_impact: last.and_then(|s| s.landing_impact),
+            jumped: last.is_some_and(|s| s.jumped),
+            vertical_snap,
+            event: ViewEvent::from_code(event_code, event_value),
+        };
+        self.pose = self.feel.step(
+            &tuning.player,
+            &tuning.abilities.mantle,
+            &input,
+            delta as f32,
+        );
+    }
+
+    /// Смещение камеры от глаз в осях тела (x — вправо, y — вверх), м.
+    #[func]
+    fn offset(&self) -> Vector3 {
+        to_vector3(self.pose.offset)
+    }
+
+    /// Тангаж, радианы (отрицательный — взгляд ниже).
+    #[func]
+    fn pitch(&self) -> f32 {
+        self.pose.pitch
+    }
+
+    /// Крен, радианы.
+    #[func]
+    fn roll(&self) -> f32 {
+        self.pose.roll
+    }
+
+    /// Прибавка к полю зрения, градусы.
+    #[func]
+    fn fov_add(&self) -> f32 {
+        self.pose.fov_add
+    }
+
+    /// Высота глаз над ступнями без покачивания, м (до первого шага — стоя).
+    #[func]
+    fn eye_height(&self) -> f32 {
+        if self.pose.eye_height > 0.0 {
+            self.pose.eye_height
+        } else {
+            self.config.bind().tuning().player.body.stand_eye_height
         }
     }
 }
@@ -263,6 +402,12 @@ impl GuardBrainFacade {
             .map_or(Vector3::ZERO, to_vector3)
     }
 
+    /// Скорость поворота, °/с: на звук медленнее, чем в патруле и погоне.
+    #[func]
+    fn turn_speed(&self) -> f32 {
+        self.intent.map_or(0.0, |i| i.turn_speed)
+    }
+
     #[func]
     fn speed(&self) -> f32 {
         self.intent.map_or(0.0, |i| i.speed)
@@ -320,15 +465,9 @@ impl StealthRules {
         victim_forward: Vector3,
         victim_state: i64,
     ) -> i64 {
-        let state = match victim_state {
-            0 => AwarenessState::Unaware,
-            1 => AwarenessState::Suspicious,
-            2 => AwarenessState::Alerted,
-            3 => AwarenessState::Searching,
-            other => {
-                godot_error!("Неизвестный код состояния осведомлённости: {other}");
-                return takedown::TakedownBlock::VictimAlerted.code();
-            }
+        let Some(state) = AwarenessState::from_code(victim_state) else {
+            godot_error!("Неизвестный код состояния осведомлённости: {victim_state}");
+            return takedown::TakedownBlock::VictimAlerted.code();
         };
         let tuning = config.bind().tuning();
         match takedown::evaluate(

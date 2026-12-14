@@ -3,6 +3,9 @@ extends CanvasLayer
 ## Интерфейс поверх игры: задача, подсказки, перезарядка телепорта, итог миссии, справка по управлению.
 ## Тексты — ключи локализации (localization/strings.csv), переводятся автоматически.
 
+## Подсказка-пояснение без действия (почему тихое убийство невозможно) показывается тусклее.
+@export var dimmed_prompt_modulate: Color = Color.WHITE
+
 @onready var _objective: Label = %Objective
 @onready var _prompt: Label = %Prompt
 @onready var _blink_cooldown: ProgressBar = %BlinkCooldown
@@ -45,9 +48,10 @@ func _on_objective_changed(title_key: StringName) -> void:
 	_objective.text = title_key
 
 
-func _on_prompt_changed(key: StringName) -> void:
+func _on_prompt_changed(key: StringName, dimmed: bool) -> void:
 	_prompt.visible = not key.is_empty()
 	_prompt.text = key
+	_prompt.modulate = dimmed_prompt_modulate if dimmed else Color.WHITE
 
 
 func _on_blink_cooldown(ratio: float) -> void:

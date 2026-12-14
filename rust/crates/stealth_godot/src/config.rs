@@ -9,8 +9,8 @@ use std::rc::Rc;
 use godot::classes::{FileAccess, IRefCounted, RefCounted};
 use godot::prelude::*;
 use stealth_core::config::{
-    BehaviourProfile, BlinkTuning, BodyTuning, CameraTuning, ExposureTuning, MantleTuning,
-    TakedownTuning, VisionTuning,
+    BehaviourProfile, BlinkTuning, BodyTuning, CameraTuning, ExposureTuning, LedgeTuning,
+    MantleTuning, StepTuning, TakedownTuning, VisionTuning,
 };
 use stealth_core::{ConfigError, GameTuning};
 
@@ -75,6 +75,11 @@ impl GameConfig {
     }
 
     #[func]
+    fn steps(&self) -> Gd<StepTuningView> {
+        StepTuningView::from_core(&self.tuning.player.steps)
+    }
+
+    #[func]
     fn exposure(&self) -> Gd<ExposureTuningView> {
         ExposureTuningView::from_core(&self.tuning.player.exposure)
     }
@@ -82,6 +87,11 @@ impl GameConfig {
     #[func]
     fn blink(&self) -> Gd<BlinkTuningView> {
         BlinkTuningView::from_core(&self.tuning.abilities.blink)
+    }
+
+    #[func]
+    fn ledge(&self) -> Gd<LedgeTuningView> {
+        LedgeTuningView::from_core(&self.tuning.abilities.ledge)
     }
 
     #[func]
@@ -180,7 +190,7 @@ tuning_view! {
     /// Камера игрока (`player.toml` → `[camera]`).
     CameraTuningView from CameraTuning {
         fov_deg: f32, mouse_sensitivity: f32, pitch_limit_deg: f32,
-        lean_distance: f32, lean_roll_deg: f32, lean_speed: f32,
+        lean_distance: f32, lean_roll_deg: f32, lean_speed: f32, snap_turn_time: f32,
     }
 }
 
@@ -197,20 +207,21 @@ tuning_view! {
     /// Телепорт (`abilities.toml` → `[blink]`).
     BlinkTuningView from BlinkTuning {
         max_range: f32, min_range: f32, cooldown: f32, travel_time: f32, fov_kick_deg: f32,
+        travel_ease_power: f32,
     }
 }
 
 tuning_view! {
     /// Забирание (`abilities.toml` → `[mantle]`).
     MantleTuningView from MantleTuning {
-        duration: f32, from_hang_duration: f32,
+        duration: f32, from_hang_duration: f32, pitch_nod_deg: f32,
     }
 }
 
 tuning_view! {
     /// Тихое убийство (`abilities.toml` → `[takedown]`).
     TakedownTuningView from TakedownTuning {
-        max_distance: f32, duration: f32,
+        engage_distance: f32, pose_distance: f32, snap_time: f32, duration: f32,
     }
 }
 
@@ -227,5 +238,19 @@ tuning_view! {
     VisionTuningView from VisionTuning {
         near_range: f32, near_half_angle_deg: f32,
         far_range: f32, far_half_angle_deg: f32, peripheral_range: f32,
+    }
+}
+
+tuning_view! {
+    /// Ступени (`player.toml` → `[steps]`): `snap_down` — длина прилипания тела к полу.
+    StepTuningView from StepTuning {
+        max_height: f32, snap_down: f32,
+    }
+}
+
+tuning_view! {
+    /// Уступы (`abilities.toml` → `[ledge]`): `floor_min_normal_y` — что считается полом.
+    LedgeTuningView from LedgeTuning {
+        floor_min_normal_y: f32,
     }
 }

@@ -4,6 +4,7 @@
 
 [node name="Hud" type="CanvasLayer"]
 script = ExtResource("1_hud")
+dimmed_prompt_modulate = Color(1, 1, 1, 0.55)
 
 [node name="Root" type="Control" parent="."]
 layout_mode = 3

@@ -5,8 +5,9 @@ extends CharacterBody3D
 ## Числа берутся из настроек через GameContext; в сцене — только структура и размеры-заглушки,
 ## которые перезаписываются настройками при bind_context().
 
-## Подсказка интерфейса сменилась (ключ локализации; пустой — скрыть).
-signal prompt_changed(key: StringName)
+## Подсказка интерфейса сменилась (ключ локализации; пустой — скрыть). `dimmed` — подсказка-пояснение
+## без действия (например, почему тихое убийство сейчас невозможно).
+signal prompt_changed(key: StringName, dimmed: bool)
 
 @onready var camera: FirstPersonCamera = %Head
 @onready var stealth_target: StealthTarget = %Target
@@ -19,6 +20,8 @@ signal prompt_changed(key: StringName)
 
 var context: GameContext
 var motor: PlayerMotor
+## Ощущения камеры (Rust): покачивание, проседание, поле зрения, крен, высота глаз.
+var view_feel: ViewFeel
 var ground_state: PlayerGroundState
 var hang_state: PlayerHangState
 var traverse_state: PlayerTraverseState
@@ -35,12 +38,26 @@ var takedown_tuning: TakedownTuningView
 var input_source: Callable = PlayerInput.sample
 
 var _state: PlayerState
-var _capsule: CapsuleShape3D
+## Тело — цилиндр: плоское дно стоит на кромке ступени как на полу (капсула скатывается с кромок).
+var _shape: CylinderShape3D
 var _body: BodyTuningView
 var _crouched: bool = false
 var _controls_enabled: bool = true
 var _prompt: StringName = &""
+var _prompt_dimmed: bool = false
 var _lean_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+## Плавный поворот тела (к уступу, к жертве): откуда, куда, сколько прошло и сколько длится.
+var _turn_from: float = 0.0
+var _turn_to: float = 0.0
+var _turn_elapsed: float = 0.0
+var _turn_duration: float = 0.0
+## На сколько поворот сдвинул рысканье в последнем физическом кадре (для сглаживания камерой).
+var _turn_step: float = 0.0
+## Что состояния сообщили слою ощущений за этот физический кадр.
+var _motor_stepped: bool = false
+var _vertical_snap: float = 0.0
+var _feel_event: int = ViewFeel.EVENT_NONE
+var _feel_event_value: float = 0.0
 
 
 ## `p_input_source` — функция без аргументов, возвращающая PlayerInput; пустая — живой ввод.
@@ -49,12 +66,13 @@ func bind_context(ctx: GameContext, p_input_source: Callable = Callable()) -> vo
 	if p_input_source.is_valid():
 		input_source = p_input_source
 	motor = PlayerMotor.create(ctx.config)
+	view_feel = ViewFeel.create(ctx.config)
 	ground_state = PlayerGroundState.new(self)
 	hang_state = PlayerHangState.new(self)
 	traverse_state = PlayerTraverseState.new(self)
 	locked_state = PlayerLockedState.new(self)
 
-	_capsule = _collision.shape as CapsuleShape3D
+	_shape = _collision.shape as CylinderShape3D
 	ctx.config.reloaded.connect(_apply_tuning)
 	_apply_tuning()
 
@@ -63,6 +81,7 @@ func bind_context(ctx: GameContext, p_input_source: Callable = Callable()) -> vo
 	ctx.stealth.register_target(stealth_target)
 	_lean_query.exclude = exclusions()
 	change_state(ground_state)
+	camera.snap_to_body()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -73,9 +92,14 @@ func _apply_tuning() -> void:
 	blink_tuning = context.config.blink()
 	mantle_tuning = context.config.mantle()
 	takedown_tuning = context.config.takedown()
-	camera.configure(camera_tuning, _body)
+	camera.configure(camera_tuning, self)
 	blink.configure(blink_tuning)
-	_capsule.radius = _body.radius
+	_shape.radius = _body.radius
+	# Одна правда о том, что такое пол, — для движка и для ядра. Прилипание к полу держит тело на
+	# ступенях при спуске.
+	floor_max_angle = acos(context.config.ledge().floor_min_normal_y)
+	floor_snap_length = context.config.steps().snap_down
+	floor_constant_speed = true
 	apply_stance(_crouched, true)
 
 
@@ -92,17 +116,17 @@ func _physics_process(delta: float) -> void:
 	if _state == null:
 		return
 	var input: PlayerInput = input_source.call() if _controls_enabled else PlayerInput.idle()
+	_advance_turn(delta)
 	_state.physics_update(delta, input)
 
 	blink.physics_update(delta, input, _state.allows_blink())
 	# Состояние перечитывается: рывок мог начаться на этом же кадре.
 	if _state.allows_takedown():
-		takedown.physics_update(input)
+		takedown.physics_update(input, delta)
 	else:
 		takedown.clear()
 
-	var lean := input.lean if _state == ground_state else 0.0
-	camera.update_view(delta, _crouched, lean, _lean_limits())
+	_update_view(delta, input)
 	stealth_target.exposure = _state.exposure()
 	_update_prompt()
 
@@ -116,6 +140,15 @@ func change_state(next: PlayerState) -> void:
 
 func is_in_state(state: PlayerState) -> bool:
 	return _state == state
+
+
+## Переносит игрока в точку без интерполяции (спавн, тесты, отладка).
+func place_at(feet: Vector3) -> void:
+	global_position = feet
+	velocity = Vector3.ZERO
+	motor.reset_motion(true)
+	reset_physics_interpolation()
+	camera.snap_to_body()
 
 
 ## Направление движения в мире по вводу (без вертикали, длина ≤ 1).
@@ -141,19 +174,38 @@ func chest_position() -> Vector3:
 	return _sample_chest.global_position
 
 
-func face_direction(direction: Vector3) -> void:
+## Плавно поворачивает тело по горизонтали к направлению `direction` за `duration` секунд.
+## Поворот идёт в физическом кадре; камера сглаживает его между кадрами по `_turn_step`.
+func turn_towards(direction: Vector3, duration: float) -> void:
 	var flat := Vector3(direction.x, 0.0, direction.z)
-	if flat.length_squared() > 0.0:
-		look_at(global_position + flat, Vector3.UP)
+	if flat.length_squared() <= 0.0:
+		return
+	var target_yaw := atan2(-flat.x, -flat.z)
+	_turn_from = rotation.y
+	_turn_to = rotation.y + wrapf(target_yaw - rotation.y, -PI, PI)
+	_turn_elapsed = 0.0
+	_turn_duration = duration
 
 
-## Меняет капсулу и точки видимости под стойку. `force` — применить даже без смены стойки.
+func _advance_turn(delta: float) -> void:
+	_turn_step = 0.0
+	if _turn_duration <= 0.0:
+		return
+	_turn_elapsed = minf(_turn_elapsed + delta, _turn_duration)
+	var yaw := lerpf(_turn_from, _turn_to, smoothstep(0.0, _turn_duration, _turn_elapsed))
+	_turn_step = yaw - rotation.y
+	rotation.y = yaw
+	if _turn_elapsed >= _turn_duration:
+		_turn_duration = 0.0
+
+
+## Меняет форму тела и точки видимости под стойку. `force` — применить даже без смены стойки.
 func apply_stance(crouched: bool, force: bool = false) -> void:
 	if crouched == _crouched and not force:
 		return
 	_crouched = crouched
 	var height := _body.crouch_height if crouched else _body.stand_height
-	_capsule.height = height
+	_shape.height = height
 	_collision.position.y = height * 0.5
 	_sample_head.position.y = _body.crouch_eye_height if crouched else _body.stand_eye_height
 	_sample_chest.position.y = height * 0.5
@@ -164,10 +216,26 @@ func emit_noise(radius: float, kind: StringName) -> void:
 	context.stealth.emit_noise(chest_position(), radius, kind)
 
 
+## Состояние «на земле» сдвинуло тело моделью передвижения. `vertical_snap` — скачок по высоте от
+## ступени или прилипания к полу (камера сглаживает его).
+func report_ground_step(vertical_snap: float) -> void:
+	_motor_stepped = true
+	_vertical_snap = vertical_snap
+
+
+## Разовое событие для слоя ощущений камеры (`ViewFeel.EVENT_*`).
+func report_feel_event(event: int, value: float = 0.0) -> void:
+	_feel_event = event
+	_feel_event_value = value
+
+
 func start_mantle(ledge: LedgeView, duration: float) -> void:
 	var start := global_position
-	var lift := Vector3(start.x, ledge.top_feet.y, start.z)
-	traverse_state.setup(PackedVector3Array([start, lift, ledge.top_feet]), duration, _land)
+	var top := ledge.top_feet
+	var entry_speed := motor.wish_speed()
+	var traversal := context.traversal
+	var path := func(progress: float) -> Vector3: return traversal.mantle_point(start, top, progress)
+	traverse_state.setup(path, duration, _finish_mantle.bind(start, top, entry_speed), ViewFeel.EVENT_MANTLE)
 	change_state(traverse_state)
 
 
@@ -177,17 +245,25 @@ func start_mantle_from_hang(ledge: LedgeView) -> void:
 
 func start_blink(plan: BlinkPlanView) -> void:
 	camera.kick_fov(blink_tuning.fov_kick_deg, blink_tuning.travel_time)
-	var path := PackedVector3Array([global_position, plan.feet])
+	var from := global_position
+	var to := plan.feet
+	var traversal := context.traversal
+	var path := func(progress: float) -> Vector3: return traversal.blink_point(from, to, progress)
 	traverse_state.setup(path, blink_tuning.travel_time, _finish_blink.bind(plan))
 	change_state(traverse_state)
 
 
-func start_takedown(guard: Guard) -> void:
-	face_direction(guard.global_position - global_position)
-	locked_state.setup(takedown_tuning.duration, ground_state)
-	change_state(locked_state)
+## Тихое убийство: игрок подтягивается в позу `pose` и поворачивается к `face`, затем блокируется.
+func start_takedown(guard: Guard, pose: Vector3, face: Vector3) -> void:
 	guard.receive_takedown()
 	context.stealth.emit_event(&"takedown", guard.global_position)
+	var snap_time := takedown_tuning.snap_time
+	turn_towards(face, snap_time)
+	var from := global_position
+	var path := func(progress: float) -> Vector3:
+		return takedown.approach_point(from, pose, progress)
+	traverse_state.setup(path, snap_time, _lock_for_takedown)
+	change_state(traverse_state)
 
 
 ## Отключает управление насовсем (миссия окончена).
@@ -199,17 +275,43 @@ func disable_controls() -> void:
 
 func _finish_blink(plan: BlinkPlanView) -> void:
 	context.stealth.emit_event(&"blink_arrival", chest_position())
+	report_feel_event(ViewFeel.EVENT_BLINK_ARRIVE)
 	if plan.outcome == TraversalSolver.OUTCOME_HANG and plan.ledge != null:
 		hang_state.setup(plan.ledge)
 		change_state(hang_state)
 	else:
-		_land()
+		_land(plan.exit_velocity)
 
 
-func _land() -> void:
+func _finish_mantle(start: Vector3, top: Vector3, entry_speed: float) -> void:
+	_land(context.traversal.mantle_exit_velocity(start, top, entry_speed))
+
+
+func _lock_for_takedown() -> void:
 	velocity = Vector3.ZERO
+	locked_state.setup(takedown_tuning.duration, ground_state)
+	change_state(locked_state)
+
+
+## Возвращает игрока на землю после перемещения со скоростью `exit_velocity`.
+func _land(exit_velocity: Vector3) -> void:
+	velocity = exit_velocity
 	motor.reset_motion(false)
 	change_state(ground_state)
+
+
+func _update_view(delta: float, input: PlayerInput) -> void:
+	# Ощущения от скорости — только когда тело двигала модель передвижения (не рывок и не подъём).
+	var local_velocity := global_basis.inverse() * velocity if _motor_stepped else Vector3.ZERO
+	view_feel.step(
+		motor, _motor_stepped, is_on_floor(), local_velocity, _vertical_snap, _feel_event, _feel_event_value, delta
+	)
+	var lean := input.lean if _state == ground_state else 0.0
+	camera.update_view(delta, lean, _lean_limits(), view_feel, _turn_step)
+	_motor_stepped = false
+	_vertical_snap = 0.0
+	_feel_event = ViewFeel.EVENT_NONE
+	_feel_event_value = 0.0
 
 
 ## Сколько места для выглядывания влево (x) и вправо (y), чтобы камера не ушла в стену.
@@ -235,8 +337,13 @@ func _free_distance(space: PhysicsDirectSpaceState3D, origin: Vector3, direction
 
 func _update_prompt() -> void:
 	var key := _state.prompt_key()
+	var dimmed := false
 	if takedown.candidate != null:
 		key = &"HUD_PROMPT_TAKEDOWN"
-	if key != _prompt:
+	elif not takedown.blocked_prompt.is_empty() and key.is_empty():
+		key = takedown.blocked_prompt
+		dimmed = true
+	if key != _prompt or dimmed != _prompt_dimmed:
 		_prompt = key
-		prompt_changed.emit(key)
+		_prompt_dimmed = dimmed
+		prompt_changed.emit(key, dimmed)

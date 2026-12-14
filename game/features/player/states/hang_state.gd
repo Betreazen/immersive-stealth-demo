@@ -11,9 +11,10 @@ func setup(ledge: LedgeView) -> void:
 
 func enter() -> void:
 	player.velocity = Vector3.ZERO
-	player.face_direction(-_ledge.wall_normal)
+	player.turn_towards(-_ledge.wall_normal, player.camera_tuning.snap_turn_time)
 	player.camera.reset_lean()
 	player.motor.reset_motion(false)
+	player.report_feel_event(ViewFeel.EVENT_HANG_CATCH)
 
 
 func physics_update(_delta: float, input: PlayerInput) -> void:

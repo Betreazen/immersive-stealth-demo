@@ -42,6 +42,8 @@ func _ready() -> void:
 	var player := player_scene.instantiate() as Player
 	_world.add_child(player)
 	player.global_transform = level.player_spawn.global_transform
+	# Интерполяция физики не должна «вести» игрока из начала координат в точку появления.
+	player.reset_physics_interpolation()
 
 	context.player = player
 	context.guards = level.guards()

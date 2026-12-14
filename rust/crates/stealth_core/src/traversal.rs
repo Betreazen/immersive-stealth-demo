@@ -1,17 +1,28 @@
-//! Перемещение по геометрии: телепорт, уступы, вис и забирание.
+//! Перемещение по геометрии: телепорт, уступы, вис, забирание и ступени.
 //!
 //! Ядро не знает о физическом движке: мир скрыт за трейтом [`SpatialQuery`]. В игре его реализует
 //! слой Godot (лучи и проверки капсулой), в тестах — простая сцена из коробок.
 //!
-//! Правила телепорта при попадании прицела в стену:
-//! - если верх уступа не выше `climb_allowance` над точкой попадания и путь до него укладывается
-//!   в дальность телепорта — игрок оказывается **на уступе**;
-//! - иначе, если край досягаем руками (`hang_reach`) — игрок **повисает** на краю;
-//! - иначе игрок появляется у стены и **падает**.
+//! Правила телепорта:
+//! - **Подъём есть только туда, где можно встать или повиснуть.** При попадании прицела в стену:
+//!   если верх уступа не выше `climb_allowance` над точкой попадания и путь укладывается в дальность —
+//!   игрок оказывается **на уступе**; иначе, если край досягаем руками (`hang_reach`), — **повисает**.
+//! - **Прибытие в воздух не поднимает выше прыжка.** Промах в небо, потолок или стена без уступа дают
+//!   «прибытие в воздух»: в точку прицела ставятся *глаза*, ступни не выше старта на `max_air_rise`.
+//!   При прицеле вверх луч укорачивается так, чтобы подъём не превысил `max_air_rise`, поэтому почти
+//!   вертикальный прицел даёт «телепорт невозможен».
+//! - **Доводка к полу.** Под точкой прибытия в воздухе ищется пол на `air_ground_probe`: игрок встаёт
+//!   на него. Иначе он падает, а метка рисуется в точке падения.
+//! - **Магнит уступа.** Если основной прицел ушёл в воздух, лучи чуть ниже прицела
+//!   (`ledge_magnet_angles_deg`) ищут край, на который можно встать или повиснуть.
+//!
+//! Ступени (`plan_step_up`) — алгоритм majikayogames/SimpleFPSController (CC0) и mrezai/GodotStairs
+//! (MIT) на примитивах [`SpatialQuery`], с требованием глубины площадки, как у `CharacterAutostep`
+//! в rapier (Apache-2.0).
 
-use glam::Vec3;
+use glam::{Quat, Vec3};
 
-use crate::config::{BlinkTuning, LedgeTuning, MantleTuning};
+use crate::config::{BlinkTuning, LedgeTuning, MantleTuning, StepTuning};
 
 /// Попадание луча.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -53,7 +64,7 @@ pub enum BlinkOutcome {
     Stand,
     /// Повисает на краю уступа.
     Hang,
-    /// Появляется в воздухе или у стены и падает.
+    /// Появляется в воздухе и падает.
     Fall,
 }
 
@@ -74,10 +85,15 @@ pub struct BlinkPlan {
     pub outcome: BlinkOutcome,
     /// Куда встанут ступни.
     pub feet: Vec3,
-    /// Где рисовать метку прицела.
+    /// Где рисовать метку прицела. Для падения — точка, куда игрок упадёт.
     pub marker: Vec3,
     /// Уступ, если исход — вис.
     pub ledge: Option<Ledge>,
+    /// Для падения — высота падения до точки под ступнями (или `fall_preview_distance`, если пол не
+    /// найден); иначе 0.
+    pub fall_height: f32,
+    /// Скорость после прибытия: рывок переходит в движение.
+    pub exit_velocity: Vec3,
 }
 
 /// Настройки, нужные для перемещений, одним набором.
@@ -136,6 +152,35 @@ pub fn find_ledge(
     })
 }
 
+/// Как найдено место прибытия. Магнит уступа подменяет только прибытие в воздух.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Via {
+    Floor,
+    Ledge,
+    Air,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Arrival {
+    plan: BlinkPlan,
+    via: Via,
+}
+
+/// Откуда и куда целится игрок.
+#[derive(Debug, Clone, Copy)]
+struct Aim {
+    feet: Vec3,
+    eye: Vec3,
+    dir: Vec3,
+}
+
+impl Aim {
+    /// Глаза относительно ступней: учитывает присед.
+    fn eye_offset(&self) -> Vec3 {
+        self.eye - self.feet
+    }
+}
+
 /// Планирует телепорт из положения `feet` по прицелу от глаз `eye` в направлении `aim`.
 /// `None` — телепорт невозможен (слишком близко или некуда встать).
 pub fn plan_blink(
@@ -145,59 +190,97 @@ pub fn plan_blink(
     eye: Vec3,
     aim: Vec3,
 ) -> Option<BlinkPlan> {
-    let aim = aim.try_normalize()?;
-    let end = eye + aim * rules.blink.max_range;
-
-    let plan = match world.cast_ray(eye, end) {
-        None => settle(world, rules, end, eye)?,
-        Some(hit) if hit.normal.y >= rules.ledge.floor_min_normal_y => {
-            settle(world, rules, hit.point, eye)?
-        }
-        Some(hit) if hit.normal.y <= -rules.ledge.floor_min_normal_y => {
-            // Потолок: встать под ним так, чтобы макушка не упиралась.
-            let below = hit.point - Vec3::Y * (rules.body.height + rules.ledge.surface_skin);
-            settle(world, rules, below, eye)?
-        }
-        Some(hit) => plan_wall(world, rules, feet, eye, &hit)?,
+    let aim = Aim {
+        feet,
+        eye,
+        dir: aim.try_normalize()?,
     };
+    let far_enough = |a: &Arrival| a.plan.feet.distance(feet) >= rules.blink.min_range;
+    let primary = cast_blink(world, rules, &aim, aim.dir).filter(far_enough);
+    let arrival = match primary {
+        Some(a) if a.via != Via::Air => Some(a),
+        _ => ledge_magnet(world, rules, &aim)
+            .filter(far_enough)
+            .or(primary),
+    };
+    arrival.map(|a| with_exit_velocity(rules, feet, a.plan))
+}
 
-    (plan.feet.distance(feet) >= rules.blink.min_range).then_some(plan)
+/// Луч прицела в направлении `dir` и исход в точке попадания.
+fn cast_blink(
+    world: &impl SpatialQuery,
+    rules: &TraversalRules<'_>,
+    aim: &Aim,
+    dir: Vec3,
+) -> Option<Arrival> {
+    let floor_y = rules.ledge.floor_min_normal_y;
+    let end = aim.eye + dir * rules.blink.max_range;
+    match world.cast_ray(aim.eye, end) {
+        None => air_arrival(world, rules, aim, dir, end),
+        Some(hit) if hit.normal.y >= floor_y => settle_on_floor(world, rules, aim, dir, hit.point),
+        // Потолок: глаза чуть отступают от поверхности, дальше — как прибытие в воздух.
+        Some(hit) if hit.normal.y <= -floor_y => {
+            let eye_point = hit.point - dir * rules.ledge.surface_skin;
+            air_arrival(world, rules, aim, dir, eye_point)
+        }
+        Some(hit) => plan_wall(world, rules, aim, dir, &hit),
+    }
+}
+
+/// Прицел ушёл в воздух: лучи чуть ниже прицела ищут уступ (встать или повиснуть).
+fn ledge_magnet(
+    world: &impl SpatialQuery,
+    rules: &TraversalRules<'_>,
+    aim: &Aim,
+) -> Option<Arrival> {
+    let right = aim.dir.cross(Vec3::Y).try_normalize()?;
+    rules
+        .blink
+        .ledge_magnet_angles_deg
+        .iter()
+        .find_map(|angle| {
+            let lowered = Quat::from_axis_angle(right, -angle.to_radians()) * aim.dir;
+            cast_blink(world, rules, aim, lowered).filter(|a| a.via == Via::Ledge)
+        })
 }
 
 fn plan_wall(
     world: &impl SpatialQuery,
     rules: &TraversalRules<'_>,
-    feet: Vec3,
-    eye: Vec3,
+    aim: &Aim,
+    dir: Vec3,
     hit: &RayHit,
-) -> Option<BlinkPlan> {
+) -> Option<Arrival> {
     let ledge_rules = rules.ledge;
     let normal = horizontal(hit.normal).try_normalize()?;
     let at_wall = hit.point + normal * (rules.body.radius + ledge_rules.surface_skin);
 
     if let Some(ledge) = find_ledge(world, rules, hit, ledge_rules.search_height) {
         let rise = ledge.top_feet.y - hit.point.y;
-        let travel = ledge.top_feet.distance(feet);
+        let travel = ledge.top_feet.distance(aim.feet);
         if rise <= rules.blink.climb_allowance && travel <= rules.blink.max_range {
-            return Some(BlinkPlan {
-                outcome: BlinkOutcome::Stand,
-                feet: ledge.top_feet,
-                marker: ledge.top_feet,
-                ledge: None,
+            return Some(Arrival {
+                plan: stand(ledge.top_feet),
+                via: Via::Ledge,
             });
         }
         let hang_feet = hang_position(rules, &ledge);
         let reachable = ledge.edge.y - at_wall.y <= ledge_rules.hang_reach;
         if reachable && world.body_fits(hang_feet, rules.body) {
-            return Some(BlinkPlan {
-                outcome: BlinkOutcome::Hang,
-                feet: hang_feet,
-                marker: ledge.edge,
-                ledge: Some(ledge),
+            return Some(Arrival {
+                plan: BlinkPlan {
+                    outcome: BlinkOutcome::Hang,
+                    feet: hang_feet,
+                    marker: ledge.edge,
+                    ledge: Some(ledge),
+                    fall_height: 0.0,
+                    exit_velocity: Vec3::ZERO,
+                },
+                via: Via::Ledge,
             });
         }
     }
-    settle(world, rules, at_wall, eye)
+    air_arrival(world, rules, aim, dir, at_wall)
 }
 
 /// Где окажутся ступни игрока, висящего на уступе.
@@ -210,53 +293,168 @@ pub fn hang_position(rules: &TraversalRules<'_>, ledge: &Ledge) -> Vec3 {
     ) + offset
 }
 
-/// Находит ближайшее к `target` место, где помещается тело (отступая к `eye`), и решает, стоит ли
-/// игрок там или падает.
-fn settle(
+/// Прицел попал в пол: встать на него (отступая к глазам, если тело не помещается).
+fn settle_on_floor(
     world: &impl SpatialQuery,
     rules: &TraversalRules<'_>,
-    target: Vec3,
-    eye: Vec3,
-) -> Option<BlinkPlan> {
-    let spot = fit_or_back_off(world, rules, target, eye)?;
-    let ground_probe = world.cast_ray(
-        spot + Vec3::Y * rules.ledge.surface_skin,
-        spot - Vec3::Y * rules.blink.ground_snap_distance,
-    );
-    let grounded = ground_probe
+    aim: &Aim,
+    dir: Vec3,
+    point: Vec3,
+) -> Option<Arrival> {
+    let spot = fit_or_back_off(world, rules, point, aim.eye)?;
+    match floor_below(world, rules, spot, rules.blink.ground_snap_distance) {
+        Some(floor) => Some(Arrival {
+            plan: stand(floor),
+            via: Via::Floor,
+        }),
+        None => air_arrival(world, rules, aim, dir, spot + aim.eye_offset()),
+    }
+}
+
+/// Прибытие в воздух: глаза — в точке прицела `eye_point`, ступни не выше старта на `max_air_rise`.
+/// Под точкой ищется пол на `air_ground_probe`; если его нет, игрок падает.
+fn air_arrival(
+    world: &impl SpatialQuery,
+    rules: &TraversalRules<'_>,
+    aim: &Aim,
+    dir: Vec3,
+    eye_point: Vec3,
+) -> Option<Arrival> {
+    let b = rules.blink;
+    // При прицеле вверх луч укорачивается: глаза поднимаются не выше чем на max_air_rise.
+    let distance = aim.eye.distance(eye_point);
+    let eye_point = if dir.y > 0.0 && distance * dir.y > b.max_air_rise {
+        aim.eye + dir * (b.max_air_rise / dir.y)
+    } else {
+        eye_point
+    };
+    let eye_offset = aim.eye_offset();
+    let mut target = eye_point - eye_offset;
+    target.y = target.y.min(aim.feet.y + b.max_air_rise);
+
+    // Пол ищется лучом от глаз: глаза в свободном пространстве, а ступни прицела в пол могут
+    // оказаться под ним.
+    let eyes = target + eye_offset;
+    let floor = world
+        .cast_ray(eyes, target - Vec3::Y * b.air_ground_probe)
         .filter(|g| g.normal.y >= rules.ledge.floor_min_normal_y)
         .map(|g| g.point)
-        .filter(|&floor| world.body_fits(lift(floor, rules.ledge), rules.body));
+        .filter(|&f| world.body_fits(lift(f, rules.ledge), rules.body));
+    if let Some(floor) = floor {
+        return Some(Arrival {
+            plan: stand(floor),
+            via: Via::Air,
+        });
+    }
 
-    Some(match grounded {
-        Some(floor) => BlinkPlan {
-            outcome: BlinkOutcome::Stand,
-            feet: floor,
-            marker: floor,
-            ledge: None,
-        },
-        None => BlinkPlan {
+    // Отступ к стартовым ступням: обе точки не выше потолка подъёма, значит и любая между ними.
+    let spot = fit_or_back_off(world, rules, target, aim.feet)?;
+    let landing = world
+        .cast_ray(
+            lift(spot, rules.ledge),
+            spot - Vec3::Y * b.fall_preview_distance,
+        )
+        .map(|g| g.point);
+    let marker = landing.unwrap_or(spot);
+    Some(Arrival {
+        plan: BlinkPlan {
             outcome: BlinkOutcome::Fall,
             feet: spot,
-            marker: spot,
+            marker,
             ledge: None,
+            fall_height: landing.map_or(b.fall_preview_distance, |g| spot.y - g.y),
+            exit_velocity: Vec3::ZERO,
         },
+        via: Via::Air,
     })
 }
 
+/// Пол под `spot` не дальше `depth`, на котором помещается тело.
+fn floor_below(
+    world: &impl SpatialQuery,
+    rules: &TraversalRules<'_>,
+    spot: Vec3,
+    depth: f32,
+) -> Option<Vec3> {
+    world
+        .cast_ray(lift(spot, rules.ledge), spot - Vec3::Y * depth)
+        .filter(|g| g.normal.y >= rules.ledge.floor_min_normal_y)
+        .map(|g| g.point)
+        .filter(|&floor| world.body_fits(lift(floor, rules.ledge), rules.body))
+}
+
+/// Ближайшая к `target` точка на отрезке к `toward`, где помещается тело.
 fn fit_or_back_off(
     world: &impl SpatialQuery,
     rules: &TraversalRules<'_>,
     target: Vec3,
-    eye: Vec3,
+    toward: Vec3,
 ) -> Option<Vec3> {
-    let back = (eye - target).normalize_or_zero();
-    // Отступ не дальше глаз игрока: иначе кандидат окажется за спиной, возможно за стеной.
-    let max_back = eye.distance(target);
+    let back = (toward - target).normalize_or_zero();
+    // Отступ не дальше `toward`: иначе кандидат окажется за спиной, возможно за стеной.
+    let max_back = toward.distance(target);
     (0..=rules.blink.max_backoff_steps)
         .map(|i| (rules.blink.backoff_step * i as f32).min(max_back))
         .map(|offset| target + back * offset)
         .find(|&candidate| world.body_fits(lift(candidate, rules.ledge), rules.body))
+}
+
+fn stand(feet: Vec3) -> BlinkPlan {
+    BlinkPlan {
+        outcome: BlinkOutcome::Stand,
+        feet,
+        marker: feet,
+        ledge: None,
+        fall_height: 0.0,
+        exit_velocity: Vec3::ZERO,
+    }
+}
+
+/// После прибытия на ногах или в падении игрок сохраняет `exit_speed` по направлению рывка.
+fn with_exit_velocity(rules: &TraversalRules<'_>, from: Vec3, plan: BlinkPlan) -> BlinkPlan {
+    let exit_velocity = match plan.outcome {
+        BlinkOutcome::Hang => Vec3::ZERO,
+        BlinkOutcome::Stand | BlinkOutcome::Fall => {
+            horizontal(plan.feet - from).normalize_or_zero() * rules.blink.exit_speed
+        }
+    };
+    BlinkPlan {
+        exit_velocity,
+        ..plan
+    }
+}
+
+/// Позиция ступней на пути телепорта: ease-out `1 − (1 − t)^p` — рывок в начале, мягкое прибытие.
+pub fn blink_point(from: Vec3, to: Vec3, blink: &BlinkTuning, progress: f32) -> Vec3 {
+    from.lerp(to, ease_out(progress, blink.travel_ease_power))
+}
+
+/// Позиция ступней при подъёме на уступ: сначала вверх до кромки с запасом `clearance` (ease-out),
+/// затем вперёд на уступ с опусканием на запас (smoothstep). «Подтянулся и шагнул».
+pub fn mantle_point(start: Vec3, top: Vec3, mantle: &MantleTuning, progress: f32) -> Vec3 {
+    let p = progress.clamp(0.0, 1.0);
+    let peak = (top.y + mantle.clearance).max(start.y);
+    if p < mantle.rise_fraction {
+        let s = ease_out(p / mantle.rise_fraction, mantle.rise_ease_power);
+        return Vec3::new(start.x, lerp(start.y, peak, s), start.z);
+    }
+    let s = smoothstep((p - mantle.rise_fraction) / (1.0 - mantle.rise_fraction));
+    Vec3::new(
+        lerp(start.x, top.x, s),
+        lerp(peak, top.y, s),
+        lerp(start.z, top.z, s),
+    )
+}
+
+/// Скорость после подъёма на уступ: доля `carry_momentum` от скорости, с которой игрок шёл,
+/// по направлению на уступ.
+pub fn mantle_exit_velocity(
+    start: Vec3,
+    top: Vec3,
+    mantle: &MantleTuning,
+    entry_speed: f32,
+) -> Vec3 {
+    horizontal(top - start).normalize_or_zero() * entry_speed.max(0.0) * mantle.carry_momentum
 }
 
 /// Ищет уступ для забирания перед игроком: ящик, подоконник, край крыши.
@@ -279,6 +477,134 @@ pub fn find_mantle(
         .then_some(ledge)
 }
 
+/// Автоподъём на ступень: на сколько поднять тело перед движением.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StepUp {
+    /// Высота ступени над ступнями.
+    pub rise: f32,
+    /// На сколько поднять тело: высота ступени плюс зазор, чтобы капсула не цепляла кромку.
+    pub lift: f32,
+}
+
+/// Ступень перед игроком при движении `horizontal_motion` (смещение за кадр). `None` — ступени нет:
+/// ровный пол, рампа (с ней справляется движок), слишком высоко, мелкая площадка или нет места.
+pub fn plan_step_up(
+    world: &impl SpatialQuery,
+    rules: &TraversalRules<'_>,
+    steps: &StepTuning,
+    feet: Vec3,
+    horizontal_motion: Vec3,
+) -> Option<StepUp> {
+    let motion = horizontal(horizontal_motion);
+    let dir = motion.try_normalize()?;
+    let side = dir.cross(Vec3::Y).normalize();
+    let spread = steps.side_probe * rules.body.radius;
+    let rise = [0.0, spread, -spread]
+        .into_iter()
+        .filter_map(|offset| step_rise(world, rules, steps, feet, dir, side * offset))
+        .reduce(f32::max)?;
+
+    let lift = rise + rules.ledge.surface_skin;
+    let raised = feet + Vec3::Y * lift;
+    let room = world.body_fits(raised, rules.body) && world.body_fits(raised + motion, rules.body);
+    room.then_some(StepUp { rise, lift })
+}
+
+/// Спуск со ступени: тело сошло с кромки и движок перестал считать его стоящим, а под центром тела
+/// пол не глубже `snap_down`. Возвращает, на сколько опустить тело; `None` — это обрыв, а не ступень.
+///
+/// Встроенное прилипание к полу в Godot на кромке задевает край ступени, считает его стеной и
+/// отпускает тело в падение, поэтому спуск решается здесь.
+pub fn plan_step_down(
+    world: &impl SpatialQuery,
+    rules: &TraversalRules<'_>,
+    steps: &StepTuning,
+    feet: Vec3,
+    horizontal_motion: Vec3,
+) -> Option<f32> {
+    let skin = rules.ledge.surface_skin;
+    // Тело с плоским дном стоит на самой высокой опоре под собой. Ступень уже радиуса тела, поэтому
+    // кроме центра проверяется точка позади по ходу движения — там ступень, с которой тело сошло.
+    let behind =
+        horizontal(horizontal_motion).normalize_or_zero() * (-steps.side_probe * rules.body.radius);
+    let drop = [Vec3::ZERO, behind]
+        .into_iter()
+        .filter_map(|offset| {
+            let at = feet + offset;
+            world
+                .cast_ray(at + Vec3::Y * skin, at - Vec3::Y * (steps.snap_down + skin))
+                .filter(|hit| hit.normal.y >= rules.ledge.floor_min_normal_y)
+                .map(|hit| feet.y - hit.point.y)
+        })
+        .filter(|drop| *drop > 2.0 * skin && *drop <= steps.snap_down)
+        .reduce(f32::min)?;
+    let landed = feet - Vec3::Y * drop;
+    // Тело только что сошло с кромки и касается подступёнка: касание не считается помехой.
+    let body = BodyShape {
+        radius: rules.body.radius - skin,
+        ..rules.body
+    };
+    world
+        .body_fits(lift(landed, rules.ledge), body)
+        .then_some(drop)
+}
+
+/// Высота ступени по одной пробе (центр или сбоку капсулы).
+fn step_rise(
+    world: &impl SpatialQuery,
+    rules: &TraversalRules<'_>,
+    steps: &StepTuning,
+    feet: Vec3,
+    dir: Vec3,
+    side: Vec3,
+) -> Option<f32> {
+    let skin = rules.ledge.surface_skin;
+    let floor_y = rules.ledge.floor_min_normal_y;
+    let probe_top = feet.y + steps.max_height + skin;
+    let column = |at: Vec3| {
+        world
+            .cast_ray(
+                Vec3::new(at.x, probe_top, at.z),
+                Vec3::new(at.x, feet.y, at.z),
+            )
+            .filter(|hit| hit.normal.y >= floor_y)
+    };
+
+    let base = feet + side + dir * (rules.body.radius + steps.probe_ahead);
+    let top = column(base)?;
+    let rise = top.point.y - feet.y;
+    if rise <= 2.0 * skin || rise > steps.max_height {
+        return None;
+    }
+    // Перед верхом должна быть вертикальная грань (подступёнок). Иначе это рампа: по ней тело
+    // поднимается само, а «ступенька» каждый кадр давала бы рывки.
+    let mid = feet.y + rise * 0.5;
+    let riser = world.cast_ray(
+        Vec3::new(feet.x + side.x, mid, feet.z + side.z),
+        Vec3::new(base.x, mid, base.z),
+    )?;
+    if riser.normal.y.abs() >= floor_y {
+        return None;
+    }
+    // Площадка достаточно глубокая: дальше по ходу пол на той же высоте.
+    let deep = column(base + dir * steps.min_depth)?;
+    ((deep.point.y - top.point.y).abs() <= skin).then_some(rise)
+}
+
+/// Ease-out `1 − (1 − t)^power` для t в [0, 1].
+pub(crate) fn ease_out(t: f32, power: f32) -> f32 {
+    1.0 - (1.0 - t.clamp(0.0, 1.0)).powf(power)
+}
+
+fn smoothstep(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
 fn horizontal(v: Vec3) -> Vec3 {
     Vec3::new(v.x, 0.0, v.z)
 }
@@ -290,12 +616,15 @@ fn lift(feet: Vec3, ledge: &LedgeTuning) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::StepTuning;
+    use crate::rng::Pcg32;
     use crate::test_support::{BoxWorld, tuning};
 
     struct Fixture {
         blink: BlinkTuning,
         ledge: LedgeTuning,
         mantle: MantleTuning,
+        steps: StepTuning,
         body: BodyShape,
     }
 
@@ -306,6 +635,7 @@ mod tests {
                 blink: t.abilities.blink.clone(),
                 ledge: t.abilities.ledge.clone(),
                 mantle: t.abilities.mantle.clone(),
+                steps: t.player.steps.clone(),
                 body: BodyShape {
                     radius: t.player.body.radius,
                     height: t.player.body.stand_height,
@@ -330,6 +660,16 @@ mod tests {
         BoxWorld::default().with_box(Vec3::new(-50.0, -1.0, -50.0), Vec3::new(50.0, 0.0, 50.0))
     }
 
+    /// Игрок на краю площадки, впереди (по −Z) пропасть с полом на `depth` ниже.
+    fn cliff(depth: f32) -> BoxWorld {
+        BoxWorld::default()
+            .with_box(Vec3::new(-50.0, -1.0, -1.0), Vec3::new(50.0, 0.0, 50.0))
+            .with_box(
+                Vec3::new(-50.0, -depth - 1.0, -50.0),
+                Vec3::new(50.0, -depth, -1.0),
+            )
+    }
+
     fn aim_at(point: Vec3) -> Vec3 {
         (point - EYE).normalize()
     }
@@ -344,12 +684,56 @@ mod tests {
     }
 
     #[test]
-    fn blink_into_sky_falls_at_max_range() {
+    fn blink_straight_up_is_impossible() {
+        let f = Fixture::new();
+        assert_eq!(plan_blink(&ground(), &f.rules(), FEET, EYE, Vec3::Y), None);
+    }
+
+    #[test]
+    fn blink_into_sky_never_rises_above_a_jump() {
         let f = Fixture::new();
         let aim = Vec3::new(0.0, 1.0, -1.0).normalize();
-        let plan = plan_blink(&ground(), &f.rules(), FEET, EYE, aim).unwrap();
+        if let Some(plan) = plan_blink(&ground(), &f.rules(), FEET, EYE, aim) {
+            assert!(plan.feet.y <= f.blink.max_air_rise + 1e-3, "{plan:?}");
+        }
+    }
+
+    #[test]
+    fn blink_over_abyss_keeps_height_and_shows_landing() {
+        let f = Fixture::new();
+        let plan = plan_blink(&cliff(10.0), &f.rules(), FEET, EYE, Vec3::NEG_Z).unwrap();
         assert_eq!(plan.outcome, BlinkOutcome::Fall);
-        assert!((plan.feet.distance(EYE) - f.blink.max_range).abs() < 1e-3);
+        assert!(plan.feet.y.abs() < 1e-3, "{plan:?}");
+        assert!(
+            (plan.feet.z + f.blink.max_range).abs() < 1e-3,
+            "без отступа: {plan:?}"
+        );
+        assert!((plan.marker.y + 10.0).abs() < 1e-3, "метка в точке падения");
+        assert!((plan.fall_height - 10.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn blink_over_shallow_drop_stands_on_lower_floor() {
+        let f = Fixture::new();
+        let plan = plan_blink(&cliff(1.5), &f.rules(), FEET, EYE, Vec3::NEG_Z).unwrap();
+        assert_eq!(plan.outcome, BlinkOutcome::Stand);
+        assert!((plan.feet.y + 1.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn blink_into_high_ceiling_stays_low() {
+        let f = Fixture::new();
+        let hall = ground().with_box(Vec3::new(-50.0, 8.0, -50.0), Vec3::new(50.0, 9.0, 50.0));
+        let plan = plan_blink(
+            &hall,
+            &f.rules(),
+            FEET,
+            EYE,
+            aim_at(Vec3::new(0.0, 8.0, -4.0)),
+        );
+        if let Some(plan) = plan {
+            assert!(plan.feet.y <= f.blink.max_air_rise + 1e-3, "{plan:?}");
+        }
     }
 
     #[test]
@@ -373,6 +757,20 @@ mod tests {
     }
 
     #[test]
+    fn ledge_magnet_catches_aim_just_above_the_edge() {
+        let f = Fixture::new();
+        let world = ground().with_box(Vec3::new(-5.0, 0.0, -10.0), Vec3::new(5.0, 3.0, -6.0));
+        // Прицел на 3° выше края крыши: основной луч уходит в небо.
+        let edge = Vec3::new(0.0, 3.0, -6.0);
+        let to_edge = (edge - EYE).normalize();
+        let right = to_edge.cross(Vec3::Y).normalize();
+        let aim = Quat::from_axis_angle(right, 3.0_f32.to_radians()) * to_edge;
+        let plan = plan_blink(&world, &f.rules(), FEET, EYE, aim).unwrap();
+        assert_eq!(plan.outcome, BlinkOutcome::Stand, "{plan:?}");
+        assert!((plan.feet.y - 3.0).abs() < 1e-3);
+    }
+
+    #[test]
     fn blink_to_far_ledge_hangs_when_range_is_short() {
         let f = Fixture::new();
         let world = ground().with_box(Vec3::new(-5.0, 0.0, -16.0), Vec3::new(5.0, 4.0, -11.0));
@@ -388,10 +786,11 @@ mod tests {
         let ledge = plan.ledge.unwrap();
         assert!((ledge.edge.y - 4.0).abs() < 1e-3);
         assert!(plan.feet.z > -11.0, "висит снаружи стены");
+        assert_eq!(plan.exit_velocity, Vec3::ZERO);
     }
 
     #[test]
-    fn blink_low_on_tall_wall_falls_beside_it() {
+    fn blink_low_on_tall_wall_stands_at_its_base() {
         let f = Fixture::new();
         let world = ground().with_box(Vec3::new(-5.0, 0.0, -10.0), Vec3::new(5.0, 10.0, -5.0));
         let plan = plan_blink(
@@ -402,8 +801,24 @@ mod tests {
             aim_at(Vec3::new(0.0, 2.0, -5.0)),
         )
         .unwrap();
-        assert_eq!(plan.outcome, BlinkOutcome::Fall);
-        assert!(plan.feet.z > -5.0);
+        assert_eq!(plan.outcome, BlinkOutcome::Stand, "{plan:?}");
+        assert!(plan.feet.y.abs() < 1e-3);
+        assert!(plan.feet.z > -5.0, "перед гранью стены");
+    }
+
+    #[test]
+    fn blink_carries_momentum_along_the_dash() {
+        let f = Fixture::new();
+        let plan = plan_blink(
+            &ground(),
+            &f.rules(),
+            FEET,
+            EYE,
+            aim_at(Vec3::new(0.0, 0.0, -6.0)),
+        )
+        .unwrap();
+        let expected = Vec3::NEG_Z * f.blink.exit_speed;
+        assert!(plan.exit_velocity.distance(expected) < 1e-4);
     }
 
     #[test]
@@ -452,7 +867,7 @@ mod tests {
             aim_at(Vec3::new(0.0, 1.2, -5.8)),
         )
         .unwrap();
-        assert_ne!(plan.outcome, BlinkOutcome::Stand, "{plan:?}");
+        assert!(plan.feet.y < 1.0, "не на платформе за забором: {plan:?}");
         assert!(plan.feet.z > -5.8, "игрок остаётся перед забором: {plan:?}");
     }
 
@@ -465,6 +880,43 @@ mod tests {
         let plan = plan_blink(&world, &f.rules(), FEET, eye, Vec3::NEG_Z);
         if let Some(plan) = plan {
             assert!(plan.feet.z <= 0.0 + 1e-4, "кандидат за спиной: {plan:?}");
+        }
+    }
+
+    /// Инвариант: падение никогда не начинается выше прыжка, и тело всегда помещается.
+    #[test]
+    fn falls_never_start_above_a_jump_for_any_aim() {
+        let f = Fixture::new();
+        let worlds = [
+            ground(),
+            cliff(10.0),
+            ground().with_box(Vec3::new(-50.0, 8.0, -50.0), Vec3::new(50.0, 9.0, 50.0)),
+            ground()
+                .with_box(Vec3::new(-5.0, 0.0, -10.0), Vec3::new(5.0, 10.0, -5.0))
+                .with_box(Vec3::new(4.0, 0.0, -3.0), Vec3::new(8.0, 3.0, 3.0)),
+        ];
+        let mut rng = Pcg32::new(7, 11);
+        for world in &worlds {
+            for _ in 0..2000 {
+                let aim = Vec3::new(
+                    rng.range(-1.0, 1.0),
+                    rng.range(-1.0, 1.0),
+                    rng.range(-1.0, 1.0),
+                );
+                let Some(plan) = plan_blink(world, &f.rules(), FEET, EYE, aim) else {
+                    continue;
+                };
+                if plan.outcome == BlinkOutcome::Fall {
+                    assert!(
+                        plan.feet.y <= FEET.y + f.blink.max_air_rise + 1e-3,
+                        "{aim:?}: {plan:?}"
+                    );
+                }
+                assert!(
+                    world.body_fits(lift(plan.feet, &f.ledge), f.body),
+                    "{aim:?}: {plan:?}"
+                );
+            }
         }
     }
 
@@ -481,5 +933,154 @@ mod tests {
 
         let wall = ground().with_box(Vec3::new(-1.0, 0.0, -2.0), Vec3::new(1.0, 6.0, -0.6));
         assert!(find_mantle(&wall, &f.rules(), FEET, facing).is_none());
+    }
+
+    #[test]
+    fn blink_curve_dashes_then_eases_in() {
+        let f = Fixture::new();
+        let (from, to) = (Vec3::ZERO, Vec3::new(0.0, 0.0, -10.0));
+        assert_eq!(blink_point(from, to, &f.blink, 0.0), from);
+        assert!(blink_point(from, to, &f.blink, 1.0).distance(to) < 1e-5);
+        let quarter = blink_point(from, to, &f.blink, 0.25).distance(from);
+        assert!(
+            quarter > 2.5 * 1.5,
+            "первая четверть времени — больше половины пути"
+        );
+    }
+
+    #[test]
+    fn mantle_curve_rises_then_steps_forward_above_the_edge() {
+        let f = Fixture::new();
+        let m = &f.mantle;
+        let (start, top) = (Vec3::ZERO, Vec3::new(0.0, 1.2, -0.8));
+        assert_eq!(mantle_point(start, top, m, 0.0), start);
+        assert!(mantle_point(start, top, m, 1.0).distance(top) < 1e-5);
+        let peak = mantle_point(start, top, m, m.rise_fraction);
+        assert!((peak.y - (top.y + m.clearance)).abs() < 1e-4);
+        assert_eq!((peak.x, peak.z), (start.x, start.z), "сначала строго вверх");
+        let mut previous = start.y;
+        for i in 1..=20 {
+            let p = mantle_point(start, top, m, m.rise_fraction * i as f32 / 20.0);
+            assert!(p.y >= previous - 1e-6, "подъём монотонный");
+            previous = p.y;
+        }
+        for i in 0..=20 {
+            let s = m.rise_fraction + (1.0 - m.rise_fraction) * i as f32 / 20.0;
+            assert!(
+                mantle_point(start, top, m, s).y >= top.y - 1e-5,
+                "над кромкой"
+            );
+        }
+    }
+
+    #[test]
+    fn mantle_keeps_part_of_the_approach_speed() {
+        let f = Fixture::new();
+        let v = mantle_exit_velocity(Vec3::ZERO, Vec3::new(0.0, 1.2, -0.8), &f.mantle, 3.0);
+        assert!(v.distance(Vec3::NEG_Z * 3.0 * f.mantle.carry_momentum) < 1e-5);
+    }
+
+    // --- Ступени ----------------------------------------------------------------------------
+
+    /// Ступень высотой `height` и глубиной `depth`, передняя грань на 0,4 м впереди (по −Z).
+    fn step_world(height: f32, depth: f32) -> BoxWorld {
+        ground().with_box(
+            Vec3::new(-5.0, 0.0, -0.4 - depth),
+            Vec3::new(5.0, height, -0.4),
+        )
+    }
+
+    /// Смещение за кадр при ходьбе в направлении `dir`.
+    fn walk_motion(dir: Vec3) -> Vec3 {
+        dir.normalize() * (3.4 / 60.0)
+    }
+
+    #[test]
+    fn steps_up_onto_curb_and_stair() {
+        let f = Fixture::new();
+        for height in [0.25, 0.4] {
+            let step = plan_step_up(
+                &step_world(height, 0.3),
+                &f.rules(),
+                &f.steps,
+                FEET,
+                walk_motion(Vec3::NEG_Z),
+            )
+            .unwrap_or_else(|| panic!("ступень {height} м"));
+            assert!((step.rise - height).abs() < 1e-3);
+            assert!(step.lift > step.rise);
+        }
+    }
+
+    #[test]
+    fn does_not_step_onto_too_tall_shallow_or_covered_steps() {
+        let f = Fixture::new();
+        let motion = walk_motion(Vec3::NEG_Z);
+        let up = |world: &BoxWorld| plan_step_up(world, &f.rules(), &f.steps, FEET, motion);
+        assert_eq!(up(&step_world(0.45, 0.3)), None, "выше max_height");
+        assert_eq!(
+            up(&step_world(0.25, 0.08)),
+            None,
+            "площадка мельче min_depth"
+        );
+        let ceiling = f.body.height + 0.2;
+        let covered = step_world(0.25, 0.3).with_box(
+            Vec3::new(-5.0, ceiling, -3.0),
+            Vec3::new(5.0, ceiling + 1.0, 3.0),
+        );
+        assert_eq!(up(&covered), None, "над ступенью нет места для тела");
+        assert_eq!(up(&ground()), None, "ровный пол");
+    }
+
+    #[test]
+    fn steps_only_when_moving_onto_the_step() {
+        let f = Fixture::new();
+        let world = step_world(0.25, 0.3);
+        let along = plan_step_up(&world, &f.rules(), &f.steps, FEET, walk_motion(Vec3::NEG_X));
+        assert_eq!(along, None, "движение вдоль кромки");
+        let diagonal = plan_step_up(
+            &world,
+            &f.rules(),
+            &f.steps,
+            FEET,
+            walk_motion(Vec3::new(-1.0, 0.0, -1.0)),
+        );
+        assert!(
+            diagonal.is_some_and(|s| (s.rise - 0.25).abs() < 1e-3),
+            "под 45°"
+        );
+    }
+    #[test]
+    fn steps_down_onto_lower_step_but_not_off_a_ledge() {
+        let f = Fixture::new();
+        let on_step = Vec3::new(0.0, 0.25, 0.0);
+        let motion = walk_motion(Vec3::Z);
+        let down = |world: &BoxWorld, feet: Vec3| {
+            plan_step_down(world, &f.rules(), &f.steps, feet, motion)
+        };
+        let drop = down(&ground(), on_step).expect("ступень вниз");
+        assert!((drop - 0.25).abs() < 1e-3);
+        assert_eq!(
+            down(&ground(), Vec3::new(0.0, 0.8, 0.0)),
+            None,
+            "обрыв глубже snap_down"
+        );
+        assert_eq!(
+            down(&ground(), Vec3::new(0.0, 0.01, 0.0)),
+            None,
+            "уже на полу"
+        );
+    }
+
+    #[test]
+    fn step_down_rests_on_the_tread_just_left() {
+        let f = Fixture::new();
+        // Ступени уже радиуса тела: центр уже над ступенью ниже через одну, а дно тела — над соседней.
+        let stairs = ground()
+            .with_box(Vec3::new(-5.0, 0.0, -0.6), Vec3::new(5.0, 0.25, -0.3))
+            .with_box(Vec3::new(-5.0, 0.0, -5.0), Vec3::new(5.0, 0.5, -0.6));
+        let feet = Vec3::new(0.0, 0.5, -0.25);
+        let drop = plan_step_down(&stairs, &f.rules(), &f.steps, feet, walk_motion(Vec3::Z));
+        assert!(drop.is_some_and(|d| (d - 0.25).abs() < 1e-3), "{drop:?}");
     }
 }

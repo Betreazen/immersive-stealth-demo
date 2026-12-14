@@ -1,7 +1,7 @@
 //! `TraversalSolver` — телепорт, уступы и проверки места для тела на физике Godot.
 
 use godot::classes::{
-    CapsuleShape3D, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
+    CylinderShape3D, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
     PhysicsShapeQueryParameters3D,
 };
 use godot::prelude::*;
@@ -24,6 +24,12 @@ pub struct BlinkPlanView {
     feet: Vector3,
     #[var(no_set)]
     marker: Vector3,
+    /// Для падения — высота падения до точки под ступнями; иначе 0.
+    #[var(no_set)]
+    fall_height: f32,
+    /// Скорость после прибытия: рывок переходит в движение.
+    #[var(no_set)]
+    exit_velocity: Vector3,
     /// Уступ, если исход — вис; иначе null.
     #[var(no_set)]
     ledge: Option<Gd<LedgeView>>,
@@ -101,6 +107,8 @@ impl TraversalSolver {
             outcome: plan.outcome.code(),
             feet: to_vector3(plan.feet),
             marker: to_vector3(plan.marker),
+            fall_height: plan.fall_height,
+            exit_velocity: to_vector3(plan.exit_velocity),
             ledge: plan.ledge.as_ref().map(LedgeView::from_core),
         }))
     }
@@ -139,9 +147,100 @@ impl TraversalSolver {
         let lifted = to_vec3(feet) + Vec3::Y * tuning.abilities.ledge.surface_skin;
         space.body_fits(lifted, rules.body)
     }
+
+    /// Ступень перед игроком при движении `motion` (смещение за кадр). Возвращает, на сколько
+    /// поднять тело перед `move_and_slide()`; 0 — ступени нет.
+    #[func]
+    fn plan_step_up(
+        &self,
+        world: Gd<Node3D>,
+        feet: Vector3,
+        motion: Vector3,
+        crouching: bool,
+        exclude: Array<Rid>,
+    ) -> f32 {
+        let tuning = self.config.bind().tuning();
+        let Some(space) = GodotSpace::new(&world, self.geometry_mask, self.body_mask, exclude)
+        else {
+            return 0.0;
+        };
+        let rules = rules(&tuning, crouching);
+        traversal::plan_step_up(
+            &space,
+            &rules,
+            &tuning.player.steps,
+            to_vec3(feet),
+            to_vec3(motion),
+        )
+        .map_or(0.0, |step| step.lift)
+    }
+
+    /// Спуск со ступени после `move_and_slide()` при движении `motion` (смещение за кадр): на сколько
+    /// опустить тело; 0 — это обрыв или
+    /// тело и так на полу.
+    #[func]
+    fn plan_step_down(
+        &self,
+        world: Gd<Node3D>,
+        feet: Vector3,
+        motion: Vector3,
+        crouching: bool,
+        exclude: Array<Rid>,
+    ) -> f32 {
+        let tuning = self.config.bind().tuning();
+        let Some(space) = GodotSpace::new(&world, self.geometry_mask, self.body_mask, exclude)
+        else {
+            return 0.0;
+        };
+        let rules = rules(&tuning, crouching);
+        traversal::plan_step_down(
+            &space,
+            &rules,
+            &tuning.player.steps,
+            to_vec3(feet),
+            to_vec3(motion),
+        )
+        .unwrap_or(0.0)
+    }
+
+    /// Точка пути подъёма на уступ при прогрессе `progress` (0..1): вверх, затем вперёд.
+    #[func]
+    fn mantle_point(&self, start: Vector3, top_feet: Vector3, progress: f32) -> Vector3 {
+        let tuning = self.config.bind().tuning();
+        to_vector3(traversal::mantle_point(
+            to_vec3(start),
+            to_vec3(top_feet),
+            &tuning.abilities.mantle,
+            progress,
+        ))
+    }
+
+    /// Скорость после подъёма на уступ: часть скорости `entry_speed`, с которой игрок шёл к уступу.
+    #[func]
+    fn mantle_exit_velocity(&self, start: Vector3, top_feet: Vector3, entry_speed: f32) -> Vector3 {
+        let tuning = self.config.bind().tuning();
+        to_vector3(traversal::mantle_exit_velocity(
+            to_vec3(start),
+            to_vec3(top_feet),
+            &tuning.abilities.mantle,
+            entry_speed,
+        ))
+    }
+
+    /// Точка пути телепорта при прогрессе `progress` (0..1): рывок с мягким прибытием.
+    #[func]
+    fn blink_point(&self, from: Vector3, to: Vector3, progress: f32) -> Vector3 {
+        let tuning = self.config.bind().tuning();
+        to_vector3(traversal::blink_point(
+            to_vec3(from),
+            to_vec3(to),
+            &tuning.abilities.blink,
+            progress,
+        ))
+    }
 }
 
-fn rules(tuning: &stealth_core::GameTuning, crouching: bool) -> TraversalRules<'_> {
+pub(crate) fn rules(tuning: &stealth_core::GameTuning, crouching: bool) -> TraversalRules<'_> {
     let body = &tuning.player.body;
     TraversalRules {
         blink: &tuning.abilities.blink,
@@ -154,18 +253,20 @@ fn rules(tuning: &stealth_core::GameTuning, crouching: bool) -> TraversalRules<'
     }
 }
 
-/// Реализация запросов ядра через `PhysicsDirectSpaceState3D`.
-struct GodotSpace {
+/// Реализация запросов ядра через `PhysicsDirectSpaceState3D`. Тело игрока проверяется цилиндром —
+/// той же формой, что у него в сцене.
+pub(crate) struct GodotSpace {
     space: Gd<PhysicsDirectSpaceState3D>,
     ray: Gd<PhysicsRayQueryParameters3D>,
     shape_query: Gd<PhysicsShapeQueryParameters3D>,
-    capsule: Gd<CapsuleShape3D>,
+    /// Тело игрока — цилиндр, как его форма столкновений в сцене.
+    body_shape: Gd<CylinderShape3D>,
     geometry_mask: u32,
     body_mask: u32,
 }
 
 impl GodotSpace {
-    fn new(
+    pub(crate) fn new(
         world: &Gd<Node3D>,
         geometry_mask: u32,
         body_mask: u32,
@@ -176,13 +277,13 @@ impl GodotSpace {
         ray.set_exclude(&exclude);
         let mut shape_query = PhysicsShapeQueryParameters3D::new_gd();
         shape_query.set_exclude(&exclude);
-        let capsule = CapsuleShape3D::new_gd();
-        shape_query.set_shape(&capsule);
+        let body_shape = CylinderShape3D::new_gd();
+        shape_query.set_shape(&body_shape);
         Some(Self {
             space,
             ray,
             shape_query,
-            capsule,
+            body_shape,
             geometry_mask,
             body_mask,
         })
@@ -205,9 +306,9 @@ impl SpatialQuery for GodotSpace {
     }
 
     fn body_fits(&self, feet: Vec3, body: BodyShape) -> bool {
-        let mut capsule = self.capsule.clone();
-        capsule.set_radius(body.radius);
-        capsule.set_height(body.height);
+        let mut shape = self.body_shape.clone();
+        shape.set_radius(body.radius);
+        shape.set_height(body.height);
         let mut query = self.shape_query.clone();
         let center = feet + Vec3::Y * (body.height * 0.5);
         query.set_transform(Transform3D::new(Basis::IDENTITY, to_vector3(center)));

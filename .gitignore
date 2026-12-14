@@ -1,3 +1,9 @@
 rust/target/
 game/.godot/
 game/bin/
+
+# Локальные данные Claude Code (в том числе изолированные рабочие копии агентов)
+.claude/
+
+# Кандидаты в ассеты до отбора: вне проекта Godot, в git не попадают
+assets_staging/

@@ -8,19 +8,22 @@ near_gain = 1.1
 far_range = 22.0              # дальний конус: дальность
 far_half_angle_deg = 24.0     # дальний конус: полуугол (узкий)
 far_gain = 0.55               # на ближней границе дальнего конуса; к краю падает до 0
-peripheral_range = 1.6        # «чувствует спиной» вплотную
-peripheral_gain = 0.7
+peripheral_range = 1.0        # «чувствует спиной» вплотную
+peripheral_gain = 0.25
 
 [profiles.guard.hearing]
 sensitivity = 1.0             # множитель к радиусу шумов
-gain = 0.5                    # подозрение от шума у самого источника
+gain = 0.25                   # подозрение от шума у самого источника
+minor_cap = 0.6               # потолок подозрения от минорных звуков (ниже alert_threshold)
+refocus_interval = 1.5        # минорный звук переключает внимание не чаще (если не громче прошлого), с
+minor_search_extension = 5.0  # минорный звук продлевает идущий поиск на столько секунд
 
 [profiles.guard.awareness]
 calm_threshold = 0.05         # ниже — успокаивается
 suspicious_threshold = 0.2    # выше — идёт проверять
 alert_threshold = 1.0         # тревога
-decay_delay = 3.0             # пауза перед тем, как подозрение начнёт падать
-decay_rate = 0.08             # скорость падения подозрения, ед./с
+decay_delay = 2.0             # пауза перед тем, как подозрение начнёт падать
+decay_rate = 0.15             # скорость падения подозрения, ед./с
 lose_target_time = 2.5        # без контакта столько секунд — переходит к поиску
 search_duration = 20.0
 post_search_suspicion = 0.35
@@ -39,6 +42,9 @@ peripheral_gain = 0.4
 [profiles.noble.hearing]
 sensitivity = 0.7
 gain = 0.35
+minor_cap = 0.6
+refocus_interval = 1.5
+minor_search_extension = 5.0
 
 [profiles.noble.awareness]
 calm_threshold = 0.05

@@ -96,6 +96,16 @@ func is_incapacitated() -> bool:
 	return _incapacitated
 
 
+## Грудь охранника: от неё игрок проверяет, что между ними нет стены.
+func chest_position() -> Vector3:
+	return _collision.global_position
+
+
+## Состояние тревоги (`StealthSensor.STATE_*`).
+func awareness_code() -> int:
+	return sensor.state()
+
+
 func receive_takedown() -> void:
 	if _incapacitated:
 		return
@@ -142,14 +152,14 @@ func _turn(delta: float, move_direction: Vector3) -> void:
 		return
 	var target_yaw := atan2(-look.x, -look.z)
 	# Угол считается в мировых координатах, поэтому и поворот — в мировых (родитель может быть повёрнут).
-	global_rotation.y = rotate_toward(global_rotation.y, target_yaw, deg_to_rad(_behaviour.turn_speed_deg) * delta)
+	global_rotation.y = rotate_toward(global_rotation.y, target_yaw, deg_to_rad(_brain.turn_speed()) * delta)
 
 
 ## Тело ложится на спину: визуал поворачивается вокруг ступней, точки тела едут вместе с ним.
 func _collapse() -> void:
 	var radius := (_collision.shape as CapsuleShape3D).radius
 	var duration := _context.config.takedown().duration
-	var tween := create_tween().set_parallel()
+	var tween := create_tween().set_parallel().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_property(_visual, ^"rotation:x", PI * 0.5, duration)
 	tween.tween_property(_visual, ^"position:y", radius, duration)
 	set_physics_process(false)

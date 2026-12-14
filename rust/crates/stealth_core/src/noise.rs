@@ -2,14 +2,30 @@
 //!
 //! Шум описывается радиусом слышимости. Это понятная геймдизайнеру величина: «бег слышно за 11 м».
 //! Слушатель сам решает, что услышал, с учётом своей чувствительности и стен (см. [`crate::hearing`]).
+//!
+//! У каждого подозрительного шума есть класс угрозы (`noise.toml` → `[threat]`). Минорный звук (шаги,
+//! приземление) — это «что-то»: охранник оборачивается и может пойти проверить, но тревогу и поиск
+//! звук не поднимает. Мажорный (падение тела) — это «кто-то»: осознанный риск (Dishonored: «неугрожающие»
+//! и «угрожающие» звуки).
 
 use glam::Vec3;
+use serde::Deserialize;
+
+/// Класс угрозы подозрительного шума.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoiseThreat {
+    /// «Что-то»: подозрение не выше `minor_cap`, внимание переключается не чаще `refocus_interval`.
+    Minor,
+    /// «Кто-то»: может довести до поиска.
+    Major,
+}
 
 /// Что означает шум для слушателя.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum NoiseMeaning {
     /// Подозрительный звук: шаги, падение, возня. Слушатель идёт проверить источник.
-    Suspicious,
+    Suspicious { threat: NoiseThreat },
     /// Тревога от союзника: крик «нарушитель там». Несёт место, где видели нарушителя.
     Alarm { intruder_at: Vec3 },
 }
@@ -53,6 +69,24 @@ impl NoiseEvent {
     pub fn parse(key: &str) -> Option<Self> {
         Self::REQUIRED_EVENTS.into_iter().find(|e| e.key() == key)
     }
+
+    /// Шум события — подозрительный звук (с классом угрозы), а не крик тревоги.
+    pub const fn is_suspicious(self) -> bool {
+        !matches!(self, Self::Shout)
+    }
+}
+
+/// Шумы тела игрока (`StealthDirector.emit_noise`): у каждого должен быть класс угрозы.
+pub const BODY_NOISE_KINDS: [&str; 2] = ["footstep", "landing"];
+
+/// Все виды подозрительных шумов, которым `noise.toml` → `[threat]` обязан задать класс угрозы.
+pub fn threat_kinds() -> impl Iterator<Item = &'static str> {
+    BODY_NOISE_KINDS.into_iter().chain(
+        NoiseEvent::REQUIRED_EVENTS
+            .into_iter()
+            .filter(|e| e.is_suspicious())
+            .map(NoiseEvent::key),
+    )
 }
 
 /// Радиус шума от приземления по скорости удара о землю. `None`, если приземление бесшумное.

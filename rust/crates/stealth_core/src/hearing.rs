@@ -49,13 +49,18 @@ mod tests {
     const EAR: HearingTuning = HearingTuning {
         sensitivity: 1.0,
         gain: 0.6,
+        minor_cap: 0.6,
+        refocus_interval: 1.5,
+        minor_search_extension: 5.0,
     };
 
     fn noise(radius: f32) -> Noise {
         Noise {
             position: Vec3::ZERO,
             radius,
-            meaning: NoiseMeaning::Suspicious,
+            meaning: NoiseMeaning::Suspicious {
+                threat: crate::noise::NoiseThreat::Major,
+            },
         }
     }
 

@@ -8,8 +8,8 @@ min_speed_ratio = 0.15        # медленнее этой доли скоро�
 walk_stride = 1.5             # длина шага, м
 run_stride = 2.1
 crouch_stride = 1.1
-walk_radius = 3.5
-run_radius = 12.0
+walk_radius = 3.0
+run_radius = 9.0
 crouch_radius = 0.0           # присед бесшумен
 
 [landing]
@@ -18,7 +18,17 @@ radius_per_impact_speed = 1.5
 max_radius = 15.0
 
 [events]
-takedown = 3.0
+takedown = 2.0
 blink_arrival = 1.5
-body_fall = 4.0
+body_fall = 2.5
 shout = 28.0                  # крик тревоги охранника
+
+[threat]
+# Класс угрозы подозрительного шума. minor — «что-то»: охранник оборачивается и может проверить,
+# но подозрение не выше hearing.minor_cap, до поиска звук не доводит. major — «кто-то»: может
+# поднять поиск.
+footstep = "minor"
+landing = "minor"
+blink_arrival = "minor"
+takedown = "major"
+body_fall = "major"
