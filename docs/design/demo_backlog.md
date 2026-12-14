@@ -215,8 +215,8 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   - удар сверху работает в состояниях `unaware`, `suspicious` и `searching` (сверху не ждут).
 - **Слой gdext:** `TakedownSolver.evaluate_drop(...)`, константы `KIND_KILL`, `KIND_KNOCKOUT`.
 - **Godot:** `ground_state.gd`/`traverse_state.gd` — в падении луч вниз; нажатие устранения
-  (клавиши — по Р64 и предложению в разделе 4.8 решений: убить — ЛКМ, оглушить — V, ждёт
-  решения владельца; действие `takedown_nonlethal`) с буфером
+  (клавиши по Р66: убить — ЛКМ при подсказке устранения, оглушить — V; действие
+  `takedown_nonlethal`) с буфером
   `input_buffer_time`; при попадании шум приземления не испускается, урона нет.
 - **TOML:** `abilities.toml [takedown_drop]`: `min_fall_height`, `radius`, `allowed_states`.
 - **Тесты:** юнит `drop_hits_victim_under_feet`, `drop_needs_min_height`,
@@ -314,7 +314,7 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 
 - **Ядро:** `takedown.rs`: длительность по `EliminationKind`; оглушение срывается, если жертву
   увидел другой охранник (это правило, тест).
-- **Godot:** `locked_state.gd` — длительность из ядра; действие `takedown_nonlethal` (V).
+- **Godot:** `locked_state.gd` — длительность из ядра; действие `takedown_nonlethal` (V, Р66).
 - **TOML:** `abilities.toml [takedown]`: `duration` → `kill_duration`, `knockout_duration`
   (≈ 2,5 с [наша оценка]); шум `noise.toml [events] knockout` + `[threat] knockout = "major"`.
 - **Тесты:** юнит `knockout_takes_longer_than_kill`, `knockout_produces_unconscious_body`;
@@ -349,6 +349,7 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 **Связь с Т33:** движение уже читает признак «несёт тело» (запрет рывка, подъёма, телепорта), но он
 пока всегда «нет» — его включает эта задача.
 
+- **Клавиши (Р64, Р66):** поднять тело — F; положить тихо — F; бросить — ЛКМ.
 - **Godot:** `game/features/body/body.gd` (узел тела, цель восприятия, поза), состояние
   `game/features/player/states/carry_state.gd`, укрытия `game/features/body/hide_spot.gd` (Area3D,
   виды: `boat`, `water`, `niche`).
@@ -361,6 +362,7 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 
 - **Ядро:** `noise.rs`: `NoiseThreat::Lure`; `awareness.rs`: приманка ставит фокус и поднимает
   подозрение не выше `lure_cap`, до поиска не доводит; `guard_brain.rs`: идёт проверить точку.
+- **Клавиши (Р64, Р66):** подобрать — F; держать ЛКМ — дуга, отпустить — бросок; F — положить тихо.
 - **Godot:** `game/features/throwable/throwable.gd` (RigidBody3D, подбор),
   `game/features/player/throw_ability.gd`, дуга `throw_arc.gd`.
 - **TOML:** `noise.toml [events] impact_glass`, `impact_stone`, `[threat] … = "lure"`;
@@ -580,6 +582,8 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 
 ### Т27. Бой: исполнение — L, обяз.
 
+- **Клавиши (Р66):** удар — клик ЛКМ; блок — держать R; парирование — R в окне; добить — ЛКМ, задушить
+  — V.
 - **Godot:** `game/features/player/states/combat_state.gd`, вид рук с саблей
   `game/features/player/viewmodel/`, режим охранника «ближний бой» из погони.
 - **Ассеты:** руки с коротким клинком от первого лица (Р29; нет — найти CC0 или сделать),
@@ -593,7 +597,7 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 
 - **Ядро:** новый модуль `resource.rs`: `EnergyPool` (трата, самовосстановление до `regen_cap`,
   пауза `regen_delay`); валидатор: `regen_cap ≥ blink.cost`.
-- **Godot:** полоска в HUD, `game/features/pickups/elixir.gd`.
+- **Godot:** полоска в HUD, `game/features/pickups/elixir.gd`. Выпить флакон — 1 (Р66).
 - **TOML:** `abilities.toml [resource]` (`max`, `regen_rate`, `regen_cap`, `regen_delay`),
   `[blink] cost`, `[pickups] elixir_amount`.
 - **Тесты:** юнит `regen_stops_at_cap`, `cannot_blink_without_energy`, `elixir_fills_above_cap`;
@@ -601,6 +605,7 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 
 ### Т29. Чутьё — M, обяз.
 
+- **Клавиша (Р64):** клик колёсиком мыши.
 - **Ядро:** новый модуль `sense.rs`: импульс (длительность, перезарядка, радиус, цена), список
   видимых сквозь стены и их конусы.
 - **Godot:** шейдер обводки сквозь стены `game/materials/shaders/sense_outline.gdshader`, конусы
