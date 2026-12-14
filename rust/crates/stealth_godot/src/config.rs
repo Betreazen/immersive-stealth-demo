@@ -9,8 +9,9 @@ use std::rc::Rc;
 use godot::classes::{FileAccess, IRefCounted, RefCounted};
 use godot::prelude::*;
 use stealth_core::config::{
-    BehaviourProfile, BlinkTuning, BodyTuning, CameraTuning, ExposureTuning, LedgeTuning,
-    MantleTuning, SlideTuning, StepTuning, TakedownTuning, VisionTuning,
+    BehaviourProfile, BlinkTuning, BodyTuning, CameraTuning, ExposureTuning, FallDamageTuning,
+    LedgeTuning, LocomotionTuning, MantleTuning, SlideTuning, StepTuning, TakedownTuning,
+    VisionTuning,
 };
 use stealth_core::{ConfigError, GameTuning};
 
@@ -72,6 +73,16 @@ impl GameConfig {
     #[func]
     fn camera(&self) -> Gd<CameraTuningView> {
         CameraTuningView::from_core(&self.tuning.player.camera)
+    }
+
+    #[func]
+    fn locomotion(&self) -> Gd<LocomotionTuningView> {
+        LocomotionTuningView::from_core(&self.tuning.player.locomotion)
+    }
+
+    #[func]
+    fn fall_damage(&self) -> Gd<FallDamageTuningView> {
+        FallDamageTuningView::from_core(&self.tuning.player.fall_damage)
     }
 
     #[func]
@@ -195,7 +206,8 @@ tuning_view! {
     /// Камера игрока (`player.toml` → `[camera]`).
     CameraTuningView from CameraTuning {
         fov_deg: f32, mouse_sensitivity: f32, pitch_limit_deg: f32,
-        lean_distance: f32, lean_roll_deg: f32, lean_speed: f32, snap_turn_time: f32,
+        lean_distance: f32, lean_roll_deg: f32, lean_stiffness: f32, lean_damping: f32,
+        snap_turn_time: f32,
     }
 }
 
@@ -220,14 +232,16 @@ tuning_view! {
     /// Телепорт (`abilities.toml` → `[blink]`).
     BlinkTuningView from BlinkTuning {
         max_range: f32, min_range: f32, cooldown: f32, travel_time: f32, fov_kick_deg: f32,
-        travel_ease_power: f32,
+        travel_ease_power: f32, max_rise: f32,
     }
 }
 
 tuning_view! {
     /// Забирание (`abilities.toml` → `[mantle]`).
     MantleTuningView from MantleTuning {
-        duration: f32, from_hang_duration: f32, pitch_nod_deg: f32,
+        pitch_nod_deg: f32,
+        grab_fall_speed_high: f32, grab_min_height_fast: f32, grab_fall_speed_max: f32,
+        clearance: f32, opening_width_margin: f32,
     }
 }
 
@@ -266,5 +280,20 @@ tuning_view! {
     /// Уступы (`abilities.toml` → `[ledge]`): `floor_min_normal_y` — что считается полом.
     LedgeTuningView from LedgeTuning {
         floor_min_normal_y: f32,
+    }
+}
+
+tuning_view! {
+    /// Передвижение игрока (`player.toml` → `[locomotion]`): скорости режимов и своя гравитация.
+    LocomotionTuningView from LocomotionTuning {
+        slow_walk_speed: f32, walk_speed: f32, run_speed: f32,
+        gravity: f32, jump_velocity: f32, max_fall_speed: f32,
+    }
+}
+
+tuning_view! {
+    /// Урон от падения (`player.toml` → `[fall_damage]`), м.
+    FallDamageTuningView from FallDamageTuning {
+        min_height: f32, lethal_height: f32,
     }
 }

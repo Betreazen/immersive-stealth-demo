@@ -7,10 +7,12 @@ use stealth_core::guard_brain::{
     BrainInput, GuardBrain as CoreBrain, GuardIntent, GuardMode, PatrolPoint,
 };
 use stealth_core::locomotion::{
-    self, BodyContext, Gait, LocomotionInput, LocomotionModel, LocomotionStep,
+    self, BodyContext, FallDamage, Gait, LocomotionInput, LocomotionModel, LocomotionStep,
 };
 use stealth_core::takedown;
-use stealth_core::view_feel::{ViewEvent, ViewFeel as CoreViewFeel, ViewFeelInput, ViewPose};
+use stealth_core::view_feel::{
+    LeanSpring, ViewEvent, ViewFeel as CoreViewFeel, ViewFeelInput, ViewPose,
+};
 
 use crate::config::{GameConfig, log_err};
 use crate::convert::{to_vec3, to_vector3};
@@ -42,6 +44,14 @@ impl PlayerMotor {
     const GAIT_SNEAK: i64 = Gait::Sneak.code();
     #[constant]
     const GAIT_SLIDE: i64 = Gait::Slide.code();
+    #[constant]
+    const GAIT_SLOW_WALK: i64 = Gait::SlowWalk.code();
+    #[constant]
+    const FALL_NONE: i64 = FallDamage::NONE_CODE;
+    #[constant]
+    const FALL_HURT: i64 = FallDamage::HURT_CODE;
+    #[constant]
+    const FALL_LETHAL: i64 = FallDamage::LETHAL_CODE;
 
     #[func]
     fn create(config: Gd<GameConfig>) -> Gd<Self> {
@@ -52,25 +62,32 @@ impl PlayerMotor {
         })
     }
 
-    /// Шаг передвижения. Возвращает новую скорость для `move_and_slide()`.
+    /// Шаг передвижения. Возвращает новую скорость для `move_and_slide()`. `facing` — взгляд по
+    /// горизонтали (штраф за бег вбок и назад), `slow` — медленный шаг, `feet_height` — высота
+    /// ступней (высота падения), `floor_normal` — нормаль пола (подкат по склону).
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn step(
         &mut self,
         wish_dir: Vector3,
+        facing: Vector3,
         run: bool,
+        slow: bool,
         crouch: bool,
         jump: bool,
         velocity: Vector3,
         on_floor: bool,
         can_stand: bool,
-        gravity: Vector3,
+        feet_height: f32,
+        floor_normal: Vector3,
         delta: f64,
     ) -> Vector3 {
         let tuning = self.config.bind().tuning();
         let input = LocomotionInput {
             wish_dir: to_vec3(wish_dir),
+            facing: to_vec3(facing),
             run,
+            slow,
             crouch,
             jump,
         };
@@ -78,7 +95,8 @@ impl PlayerMotor {
             velocity: to_vec3(velocity),
             on_floor,
             can_stand,
-            gravity: to_vec3(gravity),
+            feet_height,
+            floor_normal: to_vec3(floor_normal),
         };
         let step = self
             .model
@@ -99,6 +117,30 @@ impl PlayerMotor {
         self.model.crouching()
     }
 
+    /// Тело оказалось в приседе извне (низкий проём, телепорт в низкую точку). Встаёт само, когда
+    /// присед отпущен и есть место.
+    #[func]
+    fn enter_crouch(&mut self) {
+        self.model.enter_crouch();
+    }
+
+    /// Урон от падения на последнем кадре: `FALL_NONE`, `FALL_HURT` или `FALL_LETHAL`.
+    #[func]
+    fn fall_damage(&self) -> i64 {
+        self.last
+            .and_then(|s| s.fall_damage)
+            .map_or(FallDamage::NONE_CODE, FallDamage::code)
+    }
+
+    /// Тяжесть несмертельного падения в (0, 1) на последнем кадре; иначе 0.
+    #[func]
+    fn fall_severity(&self) -> f32 {
+        match self.last.and_then(|s| s.fall_damage) {
+            Some(FallDamage::Hurt { severity }) => severity,
+            _ => 0.0,
+        }
+    }
+
     /// Идёт подкат (тело в приседе, скорость гаснет).
     #[func]
     fn is_sliding(&self) -> bool {
@@ -110,7 +152,7 @@ impl PlayerMotor {
         self.last.is_some_and(|s| s.jumped)
     }
 
-    /// 0 — стоит, 1 — идёт, 2 — бежит, 3 — крадётся, 4 — подкат (`GAIT_*`).
+    /// 0 — стоит, 1 — ход, 2 — рывок, 3 — крадётся, 4 — подкат, 5 — медленный шаг (`GAIT_*`).
     #[func]
     fn gait(&self) -> i64 {
         self.last.map_or(Gait::Idle, |s| s.gait).code()
@@ -189,6 +231,7 @@ pub struct ViewFeel {
     config: Gd<GameConfig>,
     feel: CoreViewFeel,
     pose: ViewPose,
+    lean: LeanSpring,
 }
 
 #[godot_api]
@@ -209,6 +252,7 @@ impl ViewFeel {
             config,
             feel: CoreViewFeel::new(),
             pose: ViewPose::default(),
+            lean: LeanSpring::new(),
         })
     }
 
@@ -286,6 +330,19 @@ impl ViewFeel {
         } else {
             self.config.bind().tuning().player.body.stand_eye_height
         }
+    }
+
+    /// Шаг пружины выглядывания к цели `target` (−1 — влево, +1 — вправо). Возвращает долю наклона.
+    #[func]
+    fn step_lean(&mut self, target: f32, delta: f64) -> f32 {
+        let tuning = self.config.bind().tuning();
+        self.lean.step(&tuning.player.camera, target, delta as f32)
+    }
+
+    /// Сразу выпрямиться (вис, подъём, тихое убийство).
+    #[func]
+    fn reset_lean(&mut self) {
+        self.lean.reset();
     }
 }
 

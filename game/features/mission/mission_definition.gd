@@ -7,3 +7,5 @@ extends Resource
 @export var completed_key: StringName = &""
 ## Ключ локализации: игрока схватили.
 @export var caught_key: StringName = &""
+## Ключ локализации: игрок разбился (смертельное падение). Сохранений пока нет: смерть — провал миссии.
+@export var fall_key: StringName = &"HUD_MISSION_FAILED_FALL"

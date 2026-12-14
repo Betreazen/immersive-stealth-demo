@@ -20,6 +20,18 @@ const LOW_CEILING_HEIGHT := 1.4
 const RUN_UP_FRAMES := 60
 ## Подход к охраннику сзади-сбоку: в секторе «со спины», мимо стены за его спиной.
 const BEHIND_SIDE_DEG := 40.0
+## Площадка для проверок перемещения (Р40, Р52, Р53): ровный пол 40 × 40 м за пределами квартала.
+const MOVE_RIG_ORIGIN := Vector3(280.0, 0.0, 0.0)
+const MOVE_RIG_SIZE := 40.0
+## Допуски интеграционных проверок: скорость после разгона, высота прыжка.
+const SPEED_TOLERANCE := 0.05
+const APEX_TOLERANCE := 0.12
+## Кадров на установление скорости режима (1,5 с) и на разгон до 98 % (не дольше 0,25 с).
+const SETTLE_SPEED_FRAMES := 90
+const TIME_TO_SPEED_LIMIT := 0.25
+## Окно-вход по правилу сессии уровня: стена не тоньше 0,5 м, проём 1,3 × 0,9 м.
+const WINDOW_NICHE_DEPTH := 0.5
+const WINDOW_OPENING := Vector2(0.9, 1.3)
 
 var _failures: Array[String] = []
 var _passed: int = 0
@@ -50,8 +62,23 @@ func _run_all() -> void:
 		test_takedown_is_forgiving_with_buffered_press,
 		test_takedown_blocked_through_fence,
 		test_slide_outruns_sneak_and_stays_under_low_ceiling,
+		test_speed_modes_and_time_to_speed,
+		test_direction_penalty_slows_strafe_and_backpedal,
+		test_jump_reaches_two_meters_and_lands_silently,
+		test_mantle_type_by_height_and_low_opening_ends_crouched,
+		test_in_fall_grab_depends_on_fall_speed,
+		test_blink_cooldown_is_one_second,
+		test_fall_damage_thresholds,
+		test_window_niche_climb_in_and_step_down,
 	]
+	# `-- --only=имя_теста` — прогнать один тест (отладка).
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=")
 	for test in tests:
+		if not only.is_empty() and test.get_method() != only:
+			continue
 		_test_name = test.get_method()
 		_test_failed = false
 		var completed: Variant = await test.call()
@@ -129,14 +156,22 @@ func test_noise_makes_guard_suspicious() -> bool:
 	return true
 
 
+## Р40: телепорт поднимает ступни не выше `blink.max_rise` (5 м) над стартом. На крышу 6 м с земли —
+## вис на краю (раньше — «встать»); с высоты 1,2 м (ящик) та же крыша в пределе — встаёт.
 func test_blink_lands_on_low_roof() -> bool:
 	var main := await _boot()
-	var feet := Vector3(-2.0, 0.0, 18.0)
-	var plan := _plan_blink(main, feet, Vector3(-9.0, 5.3, 18.0))
-	_check(plan != null, "телепорт на крышу возможен")
-	if plan != null:
-		_check(plan.outcome == TraversalSolver.OUTCOME_STAND, "встаёт на крышу (исход %d)" % plan.outcome)
-		_check(absf(plan.feet.y - 6.0) < 0.05, "ступни на высоте крыши: %.2f" % plan.feet.y)
+	var max_rise := main.context.config.blink().max_rise
+	var from_ground := _plan_blink(main, Vector3(-2.0, 0.0, 18.0), Vector3(-9.0, 5.3, 18.0))
+	_check(from_ground != null, "с земли к крыше 6 м телепорт возможен")
+	if from_ground != null:
+		_check(from_ground.outcome == TraversalSolver.OUTCOME_HANG, "с земли — вис (исход %d)" % from_ground.outcome)
+		_check(from_ground.feet.y <= max_rise + 1e-3, "ступни не выше %.1f м: %.2f" % [max_rise, from_ground.feet.y])
+		_check(from_ground.ledge != null and absf(from_ground.ledge.edge.y - 6.0) < 0.05, "край на высоте крыши")
+	var from_crate := _plan_blink(main, Vector3(-2.0, 1.2, 18.0), Vector3(-9.0, 5.3, 18.0))
+	_check(from_crate != null, "с высоты 1,2 м телепорт на крышу возможен")
+	if from_crate != null:
+		_check(from_crate.outcome == TraversalSolver.OUTCOME_STAND, "встаёт на крышу (исход %d)" % from_crate.outcome)
+		_check(absf(from_crate.feet.y - 6.0) < 0.05, "ступни на высоте крыши: %.2f" % from_crate.feet.y)
 	return true
 
 
@@ -154,7 +189,7 @@ func test_blink_hangs_on_far_ledge() -> bool:
 func test_mantle_onto_crate() -> bool:
 	var main := await _boot()
 	var ledge := main.context.traversal.find_mantle(
-		main.context.player, Vector3(-3.9, 0.0, 20.0), Vector3.LEFT, main.context.player.exclusions()
+		main.context.player, Vector3(-3.9, 0.0, 20.0), Vector3.LEFT, 0.0, main.context.player.exclusions()
 	)
 	_check(ledge != null, "на ящик можно забраться")
 	if ledge != null:
@@ -334,7 +369,7 @@ func test_slide_outruns_sneak_and_stays_under_low_ceiling() -> bool:
 	_check(player.motor.is_sliding(), "присед на бегу начинает подкат")
 	var slide_from := player.global_position
 	var slide_frames := 1
-	while player.motor.is_sliding() and slide_frames < 120:
+	while player.motor.is_sliding() and slide_frames < 180:
 		await physics_frame
 		slide_frames += 1
 	_check(not player.motor.is_sliding(), "подкат кончается сам: %d кадров" % slide_frames)
@@ -372,6 +407,260 @@ func test_slide_outruns_sneak_and_stays_under_low_ceiling() -> bool:
 	_check(stood_up == 0, "под потолком не встаёт: %d кадров стоя" % stood_up)
 	_check(not player.motor.is_sliding(), "отпущенный присед кончает подкат")
 	_check(absf(player.global_position.y) < 0.05, "тело на полу, а не в потолке: %.2f" % player.global_position.y)
+	return true
+
+
+# --- Перемещение (Р40, Р52, Р53) --------------------------------------------------------------------
+
+## Медленный шаг 2, ход 4 (по умолчанию), бег 6,6 м/с; разгон до хода — не дольше 0,25 с.
+func test_speed_modes_and_time_to_speed() -> bool:
+	var main := await _boot()
+	var player := main.context.player
+	var l := main.context.config.locomotion()
+	_build_move_rig(main)
+	var modes := [
+		[false, true, l.slow_walk_speed, "медленный шаг"],
+		[false, false, l.walk_speed, "ход"],
+		[true, false, l.run_speed, "бег"],
+	]
+	for mode: Array in modes:
+		await _settle_at(main, MOVE_RIG_ORIGIN)
+		var run: bool = mode[0]
+		var slow: bool = mode[1]
+		var expected: float = mode[2]
+		_drive(main, func(input: PlayerInput) -> void:
+			input.move = Vector2(0.0, -1.0)
+			input.run = run
+			input.slow = slow
+		)
+		var reached_at := -1
+		for frame in SETTLE_SPEED_FRAMES:
+			await physics_frame
+			if reached_at < 0 and _horizontal_speed(player) >= expected * 0.98:
+				reached_at = frame + 1
+		var speed := _horizontal_speed(player)
+		_check(absf(speed - expected) < SPEED_TOLERANCE, "%s: %.2f м/с вместо %.2f" % [mode[3], speed, expected])
+		var time := reached_at / float(Engine.physics_ticks_per_second)
+		_check(reached_at > 0 and time <= TIME_TO_SPEED_LIMIT, "%s: 98 %% скорости за %.2f с" % [mode[3], time])
+	_drive(main, Callable())
+	return true
+
+
+## Вбок ×0,7, назад ×0,8 от хода.
+func test_direction_penalty_slows_strafe_and_backpedal() -> bool:
+	var main := await _boot()
+	var player := main.context.player
+	var walk := main.context.config.locomotion().walk_speed
+	_build_move_rig(main)
+	for case: Array in [[Vector2(1.0, 0.0), 0.7, "вбок"], [Vector2(0.0, 1.0), 0.8, "назад"]]:
+		await _settle_at(main, MOVE_RIG_ORIGIN)
+		var move: Vector2 = case[0]
+		_drive(main, func(input: PlayerInput) -> void: input.move = move)
+		await _frames(SETTLE_SPEED_FRAMES)
+		var expected: float = walk * float(case[1])
+		var speed := _horizontal_speed(player)
+		_check(absf(speed - expected) < SPEED_TOLERANCE, "%s: %.2f м/с вместо %.2f" % [case[2], speed, expected])
+	_drive(main, Callable())
+	return true
+
+
+## Прыжок ≈ 2 м при своей гравитации игрока; приземление на тот же уровень бесшумно.
+func test_jump_reaches_two_meters_and_lands_silently() -> bool:
+	var main := await _boot()
+	var player := main.context.player
+	var l := main.context.config.locomotion()
+	_build_move_rig(main)
+	await _settle_at(main, MOVE_RIG_ORIGIN)
+	var start_y := player.global_position.y
+	var frames: Array[int] = [0]
+	_drive(main, func(input: PlayerInput) -> void:
+		input.jump_pressed = frames[0] == 0
+		frames[0] += 1
+	)
+	var apex := start_y
+	var landing_noise := 0.0
+	var left_floor := false
+	for i in 120:
+		await physics_frame
+		apex = maxf(apex, player.global_position.y)
+		left_floor = left_floor or not player.is_on_floor()
+		landing_noise = maxf(landing_noise, player.motor.landing_radius())
+		if left_floor and player.is_on_floor():
+			break
+	_drive(main, Callable())
+	var expected := l.jump_velocity * l.jump_velocity / (2.0 * l.gravity)
+	_check(absf(expected - 2.0) < 0.1, "вершина прыжка по настройкам ≈ 2 м: %.2f" % expected)
+	_check(absf(apex - start_y - expected) < APEX_TOLERANCE, "прыжок на %.2f м вместо %.2f" % [apex - start_y, expected])
+	_check(left_floor and player.is_on_floor(), "приземлился")
+	_check(landing_noise == 0.0, "обычный прыжок бесшумен: радиус %.2f" % landing_noise)
+	return true
+
+
+## Тип подъёма по высоте края; в низкий проём (наименьший — из тела) — забирание кончается в приседе.
+func test_mantle_type_by_height_and_low_opening_ends_crouched() -> bool:
+	var main := await _boot()
+	var player := main.context.player
+	var traversal := main.context.traversal
+	var m := main.context.config.mantle()
+	_build_move_rig(main)
+	var cases := [[0.9, TraversalSolver.MANTLE_LOW], [1.4, TraversalSolver.MANTLE_MID], [1.9, TraversalSolver.MANTLE_HIGH]]
+	for i in cases.size():
+		var height: float = cases[i][0]
+		var feet := MOVE_RIG_ORIGIN + Vector3(-12.0 + 4.0 * i, 0.0, 12.0)
+		_add_block(main, feet + Vector3(0.0, 0.0, -1.6), Vector3(2.0, height, 2.0))
+		await _frames(2)
+		var ledge := traversal.find_mantle(player, feet, Vector3.FORWARD, 0.0, player.exclusions())
+		_check(ledge != null, "край %.1f м: забраться можно" % height)
+		if ledge != null:
+			_check(ledge.kind == cases[i][1], "край %.1f м: тип %d" % [height, ledge.kind])
+			_check(not ledge.crouch_only, "край %.1f м: встаёт во весь рост" % height)
+
+	# Низкий проём в толстой стене: чуть больше наименьшего, который выводится из тела.
+	var body := main.context.config.body()
+	var opening_h := body.crouch_height + m.clearance + 0.04
+	var opening_w := 2.0 * body.radius + m.opening_width_margin + 0.04
+	var sill := 0.9
+	var feet := MOVE_RIG_ORIGIN + Vector3(8.0, 0.0, 12.0)
+	_build_low_opening(main, feet, sill, opening_h, opening_w)
+	await _settle_at(main, feet)
+	var opening := traversal.find_mantle(player, feet, Vector3.FORWARD, 0.0, player.exclusions())
+	_check(opening != null and opening.crouch_only, "в проём %.2f × %.2f м — только в приседе" % [opening_h, opening_w])
+	if opening == null:
+		return true
+	var presses: Array[int] = [0]
+	_drive(main, func(input: PlayerInput) -> void:
+		input.jump_pressed = presses[0] == 0
+		presses[0] += 1
+	)
+	await _frames(ceili(opening.duration * Engine.physics_ticks_per_second) + 10)
+	_drive(main, Callable())
+	_check(absf(player.global_position.y - sill) < 0.05, "забрался на подоконник: %.2f" % player.global_position.y)
+	_check(player.motor.is_crouching(), "в проёме — в приседе")
+	_check(not player.can_stand(), "встать в проёме негде")
+	return true
+
+
+## В падении быстрее 10 м/с ловятся только края от 1,5 м, быстрее 20 м/с — никакие.
+func test_in_fall_grab_depends_on_fall_speed() -> bool:
+	var main := await _boot()
+	var player := main.context.player
+	var traversal := main.context.traversal
+	var m := main.context.config.mantle()
+	_build_move_rig(main)
+	var low_feet := MOVE_RIG_ORIGIN + Vector3(-12.0, 0.0, -10.0)
+	var high_feet := MOVE_RIG_ORIGIN + Vector3(-6.0, 0.0, -10.0)
+	_add_block(main, low_feet + Vector3(0.0, 0.0, -1.6), Vector3(2.0, 1.0, 2.0))
+	_add_block(main, high_feet + Vector3(0.0, 0.0, -1.6), Vector3(2.0, 1.9, 2.0))
+	await _frames(2)
+	var skip := player.exclusions()
+	var slow := m.grab_fall_speed_high - 2.0
+	var fast := (m.grab_fall_speed_high + m.grab_fall_speed_max) * 0.5
+	var too_fast := m.grab_fall_speed_max + 2.0
+	_check(traversal.find_mantle(player, low_feet, Vector3.FORWARD, slow, skip) != null, "медленно — низкий край ловится")
+	_check(traversal.find_mantle(player, low_feet, Vector3.FORWARD, fast, skip) == null, "быстро — низкий не ловится")
+	_check(traversal.find_mantle(player, high_feet, Vector3.FORWARD, fast, skip) != null, "быстро — высокий ловится")
+	_check(traversal.find_mantle(player, high_feet, Vector3.FORWARD, too_fast, skip) == null, "очень быстро — никакой")
+	return true
+
+
+## Перезарядка телепорта 1 с: второй рывок через 0,5 с не начинается, через 1,2 с — начинается.
+func test_blink_cooldown_is_one_second() -> bool:
+	var main := await _boot()
+	var player := main.context.player
+	var cooldown := main.context.config.blink().cooldown
+	_check(absf(cooldown - 1.0) < 1e-6, "перезарядка 1 с: %.2f" % cooldown)
+	_build_move_rig(main)
+	await _settle_at(main, MOVE_RIG_ORIGIN + Vector3(0.0, 0.0, 15.0))
+	# Взгляд вниз: прицел попадает в пол площадки в нескольких метрах впереди.
+	player.camera.apply_look(Vector2(0.0, 200.0), player)
+	var tick := Engine.physics_ticks_per_second
+	var presses: Array[int] = [0, ceili(0.5 * tick), ceili(1.2 * tick)]
+	var frame: Array[int] = [0]
+	_drive(main, func(input: PlayerInput) -> void:
+		input.blink_held = frame[0] in presses
+		frame[0] += 1
+	)
+	var started: Array[bool] = [false, false, false]
+	for i: int in presses[2] + 6:
+		await physics_frame
+		if player.is_in_state(player.traverse_state):
+			for p in presses.size():
+				if frame[0] - 1 >= presses[p] and frame[0] - 1 <= presses[p] + 4:
+					started[p] = true
+	_drive(main, Callable())
+	player.camera.apply_look(Vector2(0.0, -200.0), player)
+	_check(started[0], "первый рывок начался")
+	_check(not started[1], "через 0,5 с рывка нет (перезарядка)")
+	_check(started[2], "через 1,2 с рывок снова доступен")
+	return true
+
+
+## Урон от падения (Р53): 5 м — ничего, 10 м — ранен, 20 м — смерть и провал миссии.
+func test_fall_damage_thresholds() -> bool:
+	var f := GameConfig.load_from("res://data/tuning").fall_damage()
+	_check(absf(f.min_height - 8.0) < 1e-6 and absf(f.lethal_height - 17.0) < 1e-6, "пороги 8 / 17 м")
+	for case: Array in [[5.0, 0, false], [10.0, 1, false], [20.0, 0, true]]:
+		var main := await _boot()
+		var player := main.context.player
+		var mission: MissionDirector = main.get_node("%Mission")
+		_build_move_rig(main)
+		var hurts: Array[float] = []
+		var fail_keys: Array[StringName] = []
+		player.fall_hurt.connect(func(severity: float) -> void: hurts.append(severity))
+		mission.failed.connect(func(key: StringName) -> void: fail_keys.append(key))
+		_drive(main, Callable())
+		player.place_at(MOVE_RIG_ORIGIN + Vector3(0.0, float(case[0]), 0.0))
+		# Сразу после переноса `is_on_floor()` ещё старый (стоял на точке появления): ждём полёта.
+		await _wait_for(func() -> bool: return not player.is_on_floor(), 10)
+		await _wait_for(func() -> bool: return player.is_on_floor(), 180)
+		await _frames(2)
+		var height: float = case[0]
+		_check(player.is_on_floor(), "%.0f м: приземлился (высота %.2f)" % [height, player.global_position.y])
+		_check(hurts.size() == int(case[1]), "%.0f м: ранений %d" % [height, hurts.size()])
+		var lethal: bool = case[2]
+		_check(mission.is_finished() == lethal, "%.0f м: миссия %s" % [height, "провалена" if lethal else "идёт"])
+		if lethal:
+			_check(fail_keys == [&"HUD_MISSION_FAILED_FALL"], "%.0f м: причина — падение: %s" % [height, fail_keys])
+		await _teardown()
+	return true
+
+
+## Вопрос сессии уровня: окно-вход со стеной 0,5 м, проём 1,3 × 0,9 м, комната ниже подоконника на 0,6
+## и 1,5 м. Игрок забирается в нишу (в приседе), затем шагает в комнату и встаёт, не застревая.
+func test_window_niche_climb_in_and_step_down() -> bool:
+	var main := await _boot()
+	var player := main.context.player
+	_build_move_rig(main)
+	# Подоконник выше пола площадки, чтобы комната ниже на 1,5 м оставалась над её полом.
+	var sill := 1.6
+	var drops := [0.6, 1.5]
+	for i in drops.size():
+		var drop: float = drops[i]
+		var feet := MOVE_RIG_ORIGIN + Vector3(-12.0 + 8.0 * i, 0.0, -2.0)
+		_build_window_niche(main, feet, sill, WINDOW_NICHE_DEPTH, drop)
+		await _settle_at(main, feet)
+		var ledge := main.context.traversal.find_mantle(player, feet, Vector3.FORWARD, 0.0, player.exclusions())
+		_check(ledge != null and ledge.crouch_only, "комната ниже на %.1f м: в нишу — в приседе" % drop)
+		if ledge == null:
+			continue
+		var presses: Array[int] = [0]
+		_drive(main, func(input: PlayerInput) -> void:
+			input.jump_pressed = presses[0] == 0
+			presses[0] += 1
+		)
+		await _frames(ceili(ledge.duration * Engine.physics_ticks_per_second) + 10)
+		_check(player.motor.is_crouching(), "%.1f м: в нише присел" % drop)
+		# Шаг вперёд с подоконника в комнату, присед не зажат.
+		_drive(main, func(input: PlayerInput) -> void: input.move = Vector2(0.0, -1.0))
+		var room_y := sill - drop
+		var landed := await _wait_for(
+			func() -> bool: return player.is_on_floor() and absf(player.global_position.y - room_y) < 0.05, 120
+		)
+		await _frames(30)
+		_drive(main, Callable())
+		_check(landed, "%.1f м: спустился в комнату (высота %.2f)" % [drop, player.global_position.y])
+		_check(not player.motor.is_crouching(), "%.1f м: в комнате встал" % drop)
+		_check(not main.get_node("%Mission").is_finished(), "%.1f м: без урона и провала" % drop)
 	return true
 
 
@@ -418,7 +707,7 @@ func test_level_routes_are_traversable() -> bool:
 	var steps: Array[Vector3] = [Vector3(3.75, 0.0, -24.9), Vector3(3.75, 1.2, -26.0), Vector3(3.75, 2.4, -28.1)]
 	var heights: Array[float] = [1.2, 2.4, 4.1]
 	for i in steps.size():
-		var ledge := traversal.find_mantle(player, steps[i], Vector3.FORWARD, skip)
+		var ledge := traversal.find_mantle(player, steps[i], Vector3.FORWARD, 0.0, skip)
 		_check(ledge != null and absf(ledge.top_feet.y - heights[i]) < 0.05, "ступень %d к террасе проходима" % i)
 
 	# У патрулей на крыше и на террасе есть навигация.
@@ -491,6 +780,45 @@ func _run_input(input: PlayerInput, crouch: bool) -> void:
 	input.move = Vector2(0.0, -1.0)
 	input.run = true
 	input.crouch = crouch
+
+
+func _horizontal_speed(player: Player) -> float:
+	return Vector2(player.velocity.x, player.velocity.z).length()
+
+
+## Ровный пол площадки перемещения.
+func _build_move_rig(main: Main) -> void:
+	_add_block(main, MOVE_RIG_ORIGIN + Vector3(0.0, -1.0, 0.0), Vector3(MOVE_RIG_SIZE, 1.0, MOVE_RIG_SIZE))
+
+
+## Толстая стена с проёмом перед ступнями `feet` (по −Z): подоконник `sill`, проём `height` × `width`,
+## за проёмом — пол на высоте подоконника.
+func _build_low_opening(main: Main, feet: Vector3, sill: float, height: float, width: float) -> void:
+	var face := feet.z - 0.6
+	var depth := 1.4
+	var wall_center := Vector3(feet.x, 0.0, face - depth * 0.5)
+	_add_block(main, Vector3(feet.x, 0.0, face - 3.0), Vector3(6.0, sill, 6.0))
+	_add_block(main, wall_center + Vector3(0.0, sill + height, 0.0), Vector3(6.0, 1.0, depth))
+	var jamb := (6.0 - width) * 0.5
+	for side: float in [-1.0, 1.0]:
+		var x := side * (width * 0.5 + jamb * 0.5)
+		_add_block(main, wall_center + Vector3(x, sill, 0.0), Vector3(jamb, height, depth))
+
+
+## Окно-вход перед ступнями `feet` (по −Z): стена толщиной `depth` с проёмом `WINDOW_OPENING` над
+## подоконником `sill`, за стеной — комната с полом на `drop` ниже подоконника.
+func _build_window_niche(main: Main, feet: Vector3, sill: float, depth: float, drop: float) -> void:
+	var face := feet.z - 0.6
+	var wall := Vector3(feet.x, 0.0, face - depth * 0.5)
+	var width := WINDOW_OPENING.x
+	var height := WINDOW_OPENING.y
+	# Пол комнаты: верх на sill − drop, комната 6 × 6 м за стеной.
+	_add_block(main, Vector3(feet.x, sill - drop - 1.0, face - depth - 3.0), Vector3(6.0, 1.0, 6.0))
+	_add_block(main, wall, Vector3(6.0, sill, depth))
+	_add_block(main, wall + Vector3(0.0, sill + height, 0.0), Vector3(6.0, 1.0, depth))
+	var jamb := (6.0 - width) * 0.5
+	for side: float in [-1.0, 1.0]:
+		_add_block(main, wall + Vector3(side * (width * 0.5 + jamb * 0.5), sill, 0.0), Vector3(jamb, height, depth))
 
 
 func _flat_distance(a: Vector3, b: Vector3) -> float:

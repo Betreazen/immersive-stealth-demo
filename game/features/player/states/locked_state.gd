@@ -24,7 +24,9 @@ func physics_update(delta: float, _input: PlayerInput) -> void:
 	player.velocity.x = 0.0
 	player.velocity.z = 0.0
 	if not player.is_on_floor():
-		player.velocity += player.get_gravity() * delta
+		# Своя гравитация игрока (`player.toml` → `locomotion.gravity`), как у модели передвижения.
+		var tuning := player.locomotion_tuning
+		player.velocity.y = maxf(player.velocity.y - tuning.gravity * delta, -tuning.max_fall_speed)
 	player.move_and_slide()
 	if _time_left < 0.0:
 		return

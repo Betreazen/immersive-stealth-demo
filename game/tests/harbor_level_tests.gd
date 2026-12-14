@@ -25,6 +25,9 @@ const NAV_PROBE: Array[Vector3] = [Vector3(1.5, 0, 20), Vector3(1.5, 0, -10)]
 ## fits  — тело стоя помещается и стоит на полу (узкие стены, спрыгивание);
 ## mantle — забирание вперёд (второй аргумент — направление взгляда);
 ## blink — рывок из точки в прицел (второй аргумент — точка прицела), исход «встать»;
+## blink_hang — рывок, исход «вис» на краю, откуда игрок поднимается на верх уступа (ожидаемая высота —
+##   верх уступа). Р40: рывок поднимает ступни не выше blink.max_rise (5 м) над стартом, поэтому на крыши
+##   выше 5 м с земли он больше не ставит, а вешает на край; маршрут проходит так же, через подъём из виса;
 ## crawl — в точке помещается только присевшее тело.
 const ROUTES := {
 	"ground_servants_gate": [
@@ -37,7 +40,7 @@ const ROUTES := {
 	],
 	"east_roofs": [
 		["walk", Vector3(-4, 0, 45), Vector3(15, 0, 32.5), 0.0],
-		["blink", Vector3(15, 0, 32.5), Vector3(15, 5.3, 30), 6.0],
+		["blink_hang", Vector3(15, 0, 32.5), Vector3(15, 5.3, 30), 6.0],  # Р40: подъём 6 м > 5 м — через вис
 		["blink", Vector3(17, 6, 16.6), Vector3(17, 8.3, 8), 9.0],
 		["walk", Vector3(17, 9, 7), Vector3(20, 9, -16), 9.0],
 		["blink", Vector3(20, 9, -16.6), Vector3(20, 4.5, -24.5), 4.5],
@@ -55,7 +58,7 @@ const ROUTES := {
 		["mantle", Vector3(21.9, 0, 15.2), Vector3.LEFT, 1.2],
 		["mantle", Vector3(20.75, 1.2, 14.9), Vector3.FORWARD, 2.4],
 		["mantle", Vector3(20.75, 2.4, 13.4), Vector3.FORWARD, 3.5],
-		["blink", Vector3(17, 3.5, 12), Vector3(17, 8.4, 8), 9.0],
+		["blink_hang", Vector3(17, 3.5, 12), Vector3(17, 8.4, 8), 9.0],  # Р40: подъём 5,5 м > 5 м — через вис
 	],
 	"canal_sluice": [
 		["fits", Vector3(-7, -3, 42), Vector3.ZERO, -3.0],
@@ -77,7 +80,7 @@ const ROUTES := {
 	],
 	"west_roofs": [
 		["walk", Vector3(-4, 0, 45), Vector3(-15, 0, 32.5), 0.0],
-		["blink", Vector3(-15, 0, 32.5), Vector3(-15, 5.3, 30), 6.0],
+		["blink_hang", Vector3(-15, 0, 32.5), Vector3(-15, 5.3, 30), 6.0],  # Р40: подъём 6 м > 5 м — через вис
 		["blink", Vector3(-15, 6, 16.6), Vector3(-15, 8.3, 12), 9.0],
 		["blink", Vector3(-15, 9, -3.6), Vector3(-15, 6, -11), 6.0],
 		["blink", Vector3(-14, 6, -13.6), Vector3(-14, 3, -18.5), 3.0],
@@ -353,7 +356,7 @@ func _check_step(main: Main, step: Array) -> String:
 			if traversal.body_fits(player, feet, false, skip):
 				return "пролезает и стоя — это не лаз"
 		"mantle":
-			var ledge := traversal.find_mantle(player, feet, arg, skip)
+			var ledge := traversal.find_mantle(player, feet, arg, 0.0, skip)
 			if ledge == null:
 				return "забраться некуда"
 			if absf(ledge.top_feet.y - expected) > HEIGHT_TOLERANCE:
@@ -367,6 +370,15 @@ func _check_step(main: Main, step: Array) -> String:
 				return "исход %d вместо «встать»" % plan.outcome
 			if absf(plan.feet.y - expected) > HEIGHT_TOLERANCE:
 				return "встаёт на %.2f, ждали %.2f" % [plan.feet.y, expected]
+		"blink_hang":
+			var eye := feet + Vector3(0.0, main.context.config.body().stand_eye_height, 0.0)
+			var plan := traversal.plan_blink(player, feet, eye, (arg - eye).normalized(), skip)
+			if plan == null:
+				return "рывок невозможен"
+			if plan.outcome != TraversalSolver.OUTCOME_HANG or plan.ledge == null:
+				return "исход %d вместо «вис»" % plan.outcome
+			if absf(plan.ledge.top_feet.y - expected) > HEIGHT_TOLERANCE:
+				return "верх уступа на %.2f, ждали %.2f" % [plan.ledge.top_feet.y, expected]
 		_:
 			return "неизвестный шаг"
 	return ""

@@ -13,7 +13,7 @@ use std::f32::consts::{PI, TAU};
 
 use glam::Vec3;
 
-use crate::config::{MantleTuning, PlayerTuning, ViewTuning};
+use crate::config::{CameraTuning, MantleTuning, PlayerTuning, ViewTuning};
 use crate::locomotion::Gait;
 
 /// Разовое событие для камеры, которое не следует из передвижения.
@@ -142,7 +142,8 @@ impl BobAmplitude {
             // Подкат скользит, а не шагает: амплитуда гаснет до нуля тем же двухступенчатым
             // сглаживанием, что и при смене походки, поэтому вход в подкат без рывка камеры.
             Gait::Slide => return Some(Self::default()),
-            Gait::Walk => (
+            // Медленный шаг качает как ход, но слабее: вес покачивания — доля скорости хода.
+            Gait::Walk | Gait::SlowWalk => (
                 view.walk_bob_vertical,
                 view.walk_bob_lateral,
                 view.walk_bob_roll_deg,
@@ -366,11 +367,48 @@ impl ViewFeel {
     }
 }
 
+/// Выглядывание (Р40): доля наклона в [−1, 1] ведётся пружиной `x'' = k·(цель − x) − c·x'` с
+/// жёсткостью `lean_stiffness` и затуханием `lean_damping` (`player.toml` → `[camera]`). Шаг точный,
+/// поэтому от частоты кадров не зависит; лёгкий перелёт — часть ощущения «качнулся и замер».
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct LeanSpring {
+    spring: Spring,
+    target: f32,
+}
+
+impl LeanSpring {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Шаг к цели `target` (−1 — влево, +1 — вправо). Возвращает текущую долю наклона.
+    pub fn step(&mut self, camera: &CameraTuning, target: f32, dt: f32) -> f32 {
+        let target = target.clamp(-1.0, 1.0);
+        // Пружина считается относительно цели: смена цели не рвёт скорость наклона.
+        self.spring.x += self.target - target;
+        self.target = target;
+        let omega = camera.lean_stiffness.sqrt();
+        let damping = camera.lean_damping / (2.0 * omega);
+        self.spring.step(omega / TAU, damping, dt);
+        self.amount()
+    }
+
+    /// Текущая доля наклона.
+    pub fn amount(&self) -> f32 {
+        self.target + self.spring.x
+    }
+
+    /// Сразу выпрямиться (вис, подъём, тихое убийство).
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
 fn gait_speed(player: &PlayerTuning, gait: Gait) -> Option<f32> {
     let l = &player.locomotion;
     match gait {
         Gait::Idle => None,
-        Gait::Walk => Some(l.walk_speed),
+        Gait::Walk | Gait::SlowWalk => Some(l.walk_speed),
         // Вес покачивания в подкате — как на бегу; сама амплитуда подката нулевая.
         Gait::Slide => Some(l.run_speed),
         Gait::Run => Some(l.run_speed),
@@ -431,7 +469,8 @@ mod tests {
                 velocity: self.velocity,
                 on_floor: true,
                 can_stand: true,
-                gravity: Vec3::new(0.0, -9.8, 0.0),
+                feet_height: 0.0,
+                floor_normal: Vec3::Y,
             };
             let s = self
                 .motor
@@ -465,9 +504,10 @@ mod tests {
     fn forward(run: bool, crouch: bool) -> LocomotionInput {
         LocomotionInput {
             wish_dir: Vec3::NEG_Z,
+            facing: Vec3::NEG_Z,
             run,
             crouch,
-            jump: false,
+            ..LocomotionInput::default()
         }
     }
 
@@ -782,5 +822,61 @@ mod tests {
             ViewEvent::from_code(ViewEvent::BLINK_ARRIVE_CODE, 0.0),
             Some(ViewEvent::BlinkArrive)
         );
+    }
+
+    /// Наклон `seconds` секунд к цели `target` с шагом `dt`; возвращает кривую доли наклона.
+    fn lean_curve(target: f32, dt: f32, seconds: f32) -> Vec<f32> {
+        let t = tuning();
+        let mut lean = LeanSpring::new();
+        (0..(seconds / dt).round() as usize)
+            .map(|_| lean.step(&t.player.camera, target, dt))
+            .collect()
+    }
+
+    /// Р40: выглядывание — пружина: быстро доходит, чуть перелетает и успокаивается.
+    #[test]
+    fn lean_spring_reaches_target_with_small_overshoot() {
+        let curve = lean_curve(1.0, DT, 1.5);
+        let peak = curve.iter().copied().fold(0.0_f32, f32::max);
+        let first_near = curve.iter().position(|&x| x >= 0.9).unwrap() as f32 * DT;
+        assert!(first_near <= 0.3, "90 % наклона за {first_near} с");
+        assert!(peak > 1.0 && peak < 1.1, "перелёт {peak}");
+        assert!((curve.last().unwrap() - 1.0).abs() < 0.01, "успокоился");
+    }
+
+    #[test]
+    fn lean_spring_is_frame_rate_independent_and_resets() {
+        let at_60 = lean_curve(-1.0, 1.0 / 60.0, 0.5);
+        let at_240 = lean_curve(-1.0, 1.0 / 240.0, 0.5);
+        assert!((at_60.last().unwrap() - at_240.last().unwrap()).abs() < 1e-3);
+        let t = tuning();
+        let mut lean = LeanSpring::new();
+        lean.step(&t.player.camera, 1.0, 0.1);
+        lean.reset();
+        assert_eq!(lean.amount(), 0.0);
+        // Отпустил клавишу: наклон возвращается к нулю тем же движением.
+        lean.step(&t.player.camera, 1.0, 1.5);
+        let back: Vec<f32> = (0..90)
+            .map(|_| lean.step(&t.player.camera, 0.0, DT))
+            .collect();
+        assert!(back.last().unwrap().abs() < 0.01);
+    }
+
+    #[test]
+    fn lean_roll_is_about_seven_and_a_half_degrees() {
+        let t = tuning();
+        assert!((7.0..=8.0).contains(&t.player.camera.lean_roll_deg));
+    }
+
+    #[test]
+    fn slow_walk_bobs_like_walk_but_weaker() {
+        let walk = steady_frames(forward(false, false));
+        let slow = steady_frames(LocomotionInput {
+            slow: true,
+            ..forward(false, false)
+        });
+        let y = |frames: &[Frame]| max_abs(frames.iter().map(|f| f.pose.offset.y));
+        assert!(slow.iter().any(|f| f.gait == Gait::SlowWalk));
+        assert!(y(&slow) > 0.0 && y(&slow) < y(&walk));
     }
 }

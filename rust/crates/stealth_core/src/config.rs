@@ -82,6 +82,35 @@ impl GameTuning {
             ("max_height", steps.max_height),
             ("abilities.mantle.min_height", mantle.min_height),
         );
+        let l = &self.player.locomotion;
+        // Обычный прыжок на тот же уровень бесшумен: шум приземления — только с большей высоты.
+        v.scope("noise.landing").less(
+            ("player.locomotion.jump_apex", l.jump_apex()),
+            ("min_fall_height", self.noise.landing.min_fall_height),
+        );
+        // Перемахивание на бегу должно быть достижимо рывком.
+        v.scope("abilities.mantle").ordered(
+            ("vault_min_speed", mantle.vault_min_speed),
+            ("player.locomotion.run_speed", l.run_speed),
+        );
+        // …но не обычным ходом: само, без нажатия, перемахивают только на бегу.
+        v.scope("abilities.mantle").less(
+            ("player.locomotion.walk_speed", l.walk_speed),
+            ("vault_min_speed", mantle.vault_min_speed),
+        );
+        // Обычный прыжок не тормозит при приземлении.
+        v.scope("player.locomotion").less(
+            ("jump_apex", l.jump_apex()),
+            ("landing_brake_min_height", l.landing_brake_min_height),
+        );
+        // Наименьший низкий проём ниже роста стоя: иначе «только в приседе» не бывает.
+        v.scope("abilities.mantle").less(
+            (
+                "player.body.crouch_height + clearance",
+                self.player.body.crouch_height + mantle.clearance,
+            ),
+            ("player.body.stand_height", self.player.body.stand_height),
+        );
         // В позе тихого убийства капсулы игрока и жертвы не должны пересекаться (радиус охранника —
         // данные сцены, его проверяет интеграционный тест).
         let body = &self.player.body;
@@ -167,6 +196,8 @@ fn parse<T: for<'de> Deserialize<'de>>(domain: &str, text: &str) -> ConfigResult
 pub struct PlayerTuning {
     pub body: BodyTuning,
     pub locomotion: LocomotionTuning,
+    pub direction: DirectionTuning,
+    pub fall_damage: FallDamageTuning,
     pub slide: SlideTuning,
     pub steps: StepTuning,
     pub camera: CameraTuning,
@@ -208,7 +239,11 @@ impl BodyTuning {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LocomotionTuning {
+    /// Медленный шаг (зажат Alt), м/с.
+    pub slow_walk_speed: f32,
+    /// Обычный ход — режим по умолчанию, м/с.
     pub walk_speed: f32,
+    /// Рывок (Shift), м/с.
     pub run_speed: f32,
     pub crouch_speed: f32,
     /// Ускорение на земле (модель Source): прибавка скорости за секунду = rate × целевая скорость.
@@ -217,17 +252,59 @@ pub struct LocomotionTuning {
     pub ground_friction: f32,
     /// Ниже этой скорости трение тормозит постоянно (короткий «хвост» остановки), м/с.
     pub stop_speed: f32,
+    /// Скорость, с которой предел скорости снижается к новому режиму, 1/с (экспонента).
+    pub speed_limit_blend_rate: f32,
     pub air_acceleration: f32,
+    /// Гравитация игрока, м/с² (положительное число, тянет вниз).
+    pub gravity: f32,
     pub jump_velocity: f32,
     pub max_fall_speed: f32,
     /// Сколько секунд после схода с края прыжок ещё разрешён.
     pub coyote_time: f32,
     /// Сколько секунд нажатие прыжка ждёт касания земли.
     pub jump_buffer_time: f32,
-    /// Скорость удара о землю, начиная с которой теряется горизонтальная скорость, м/с.
-    pub landing_brake_min_impact: f32,
+    /// Высота падения (от вершины полёта), начиная с которой теряется горизонтальная скорость, м.
+    pub landing_brake_min_height: f32,
     /// Доля горизонтальной скорости, теряемая при жёстком приземлении.
     pub landing_brake: f32,
+}
+
+impl LocomotionTuning {
+    /// Высота вершины прыжка с места, м.
+    pub fn jump_apex(&self) -> f32 {
+        self.jump_velocity * self.jump_velocity / (2.0 * self.gravity)
+    }
+}
+
+/// Штраф за направление (`player.toml` → `[direction]`): множители к пределу скорости по углу между
+/// вводом и взглядом. Углы от направления взгляда, градусы.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DirectionTuning {
+    /// С этого угла движение — «вбок».
+    pub side_from_deg: f32,
+    /// С этого угла движение — «назад».
+    pub back_from_deg: f32,
+    /// Ширина плавного перехода на каждой границе зон.
+    pub blend_deg: f32,
+    pub slow_walk_side: f32,
+    pub slow_walk_back: f32,
+    pub walk_side: f32,
+    pub walk_back: f32,
+    pub run_side: f32,
+    pub run_back: f32,
+    pub crouch_side: f32,
+    pub crouch_back: f32,
+}
+
+/// Урон от падения (`player.toml` → `[fall_damage]`) по высоте от вершины полёта, м.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FallDamageTuning {
+    /// Ниже этой высоты урона нет.
+    pub min_height: f32,
+    /// С этой высоты падение смертельно.
+    pub lethal_height: f32,
 }
 
 /// Подкат (`player.toml` → `[slide]`): присед на бегу. Скорости горизонтальные, м/с.
@@ -248,6 +325,11 @@ pub struct SlideTuning {
     pub max_duration: f32,
     /// Насколько быстро можно довернуть направление подката, °/с.
     pub steer_rate_deg: f32,
+    /// Всего подкат доворачивается не больше чем на столько от начального направления, градусы.
+    pub max_steer_deg: f32,
+    /// Склон круче этого (и не круче `slope_max_deg`) разгоняет подкат вниз, градусы.
+    pub slope_min_deg: f32,
+    pub slope_max_deg: f32,
     /// После конца подката новый не начнётся раньше, с.
     pub cooldown: f32,
 }
@@ -277,8 +359,10 @@ pub struct CameraTuning {
     pub pitch_limit_deg: f32,
     pub lean_distance: f32,
     pub lean_roll_deg: f32,
-    /// Скорость сглаживания наклона, 1/с.
-    pub lean_speed: f32,
+    /// Пружина выглядывания: жёсткость, 1/с².
+    pub lean_stiffness: f32,
+    /// Пружина выглядывания: затухание, 1/с. ζ = damping / (2√stiffness) строго в (0, 1).
+    pub lean_damping: f32,
     /// За сколько секунд тело плавно поворачивается к уступу или жертве.
     pub snap_turn_time: f32,
 }
@@ -332,7 +416,9 @@ pub struct ViewTuning {
 pub struct ExposureTuning {
     pub standing: f32,
     pub crouching: f32,
-    /// Добавка к заметности на бегу.
+    /// Добавка к заметности на обычном ходу (медленный шаг — без добавки).
+    pub walking_bonus: f32,
+    /// Добавка к заметности в рывке.
     pub running_bonus: f32,
     /// Заметность в подкате (без добавки бега).
     pub sliding: f32,
@@ -474,9 +560,11 @@ pub struct PropagationTuning {
 pub struct FootstepTuning {
     /// Доля скорости ходьбы, ниже которой игрок считается стоящим (шагов нет).
     pub min_speed_ratio: f32,
+    pub slow_walk_stride: f32,
     pub walk_stride: f32,
     pub run_stride: f32,
     pub crouch_stride: f32,
+    pub slow_walk_radius: f32,
     pub walk_radius: f32,
     pub run_radius: f32,
     pub crouch_radius: f32,
@@ -494,9 +582,10 @@ pub struct SlideNoiseTuning {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LandingTuning {
-    /// Скорость удара о землю (м/с), начиная с которой приземление шумит.
-    pub min_impact_speed: f32,
-    pub radius_per_impact_speed: f32,
+    /// Высота падения от вершины полёта (м), начиная с которой приземление шумит.
+    pub min_fall_height: f32,
+    /// Радиус шума на метр падения сверх порога.
+    pub radius_per_meter: f32,
     pub max_radius: f32,
 }
 
@@ -575,6 +664,8 @@ pub struct BlinkTuning {
     pub max_backoff_steps: u32,
     /// Ease-out рывка: `1 − (1 − t)^p`.
     pub travel_ease_power: f32,
+    /// Ступни после рывка (встать, повиснуть) не выше старта на столько, м.
+    pub max_rise: f32,
     /// Прибытие в воздух поднимает ступни не выше этого над стартом, м.
     pub max_air_rise: f32,
     /// Из точки прибытия в воздухе пол ищется вниз на это расстояние, м.
@@ -615,8 +706,27 @@ pub struct MantleTuning {
     pub forward_reach: f32,
     pub min_height: f32,
     pub max_height: f32,
-    pub duration: f32,
+    /// Край не выше этого над ступнями — низкий подъём («шаг вверх», перемахивание).
+    pub low_max_height: f32,
+    /// Край не выше этого — средний подъём; выше (до `max_height`) — высокий.
+    pub mid_max_height: f32,
+    pub low_duration: f32,
+    pub mid_duration: f32,
+    pub high_duration: f32,
     pub from_hang_duration: f32,
+    /// В проём, где место только для приседа, забирание медленнее во столько раз.
+    pub low_opening_duration_scale: f32,
+    /// Проём для приседа шире диаметра тела хотя бы на столько, м.
+    pub opening_width_margin: f32,
+    /// Перемахивание само, без нажатия, — только не медленнее этого, м/с.
+    pub vault_min_speed: f32,
+    /// Доля скорости, остающаяся после низкого подъёма и перемахивания.
+    pub low_carry_momentum: f32,
+    /// Быстрее этого падения (м/с) зацеп только за края не ниже `grab_min_height_fast`.
+    pub grab_fall_speed_high: f32,
+    pub grab_min_height_fast: f32,
+    /// Быстрее этого падения (м/с) зацепа нет.
+    pub grab_fall_speed_max: f32,
     /// Доля времени подъёма на уступ, отведённая на движение вверх; остальное — шаг вперёд.
     pub rise_fraction: f32,
     /// Ease-out подъёма: `1 − (1 − s)^p`.
@@ -818,10 +928,17 @@ impl PlayerTuning {
 
         let l = &self.locomotion;
         let mut sl = s.scope("locomotion");
+        sl.positive("slow_walk_speed", l.slow_walk_speed);
         sl.positive("walk_speed", l.walk_speed);
         sl.positive("run_speed", l.run_speed);
         sl.positive("crouch_speed", l.crouch_speed);
+        sl.ordered(
+            ("slow_walk_speed", l.slow_walk_speed),
+            ("walk_speed", l.walk_speed),
+        );
         sl.ordered(("walk_speed", l.walk_speed), ("run_speed", l.run_speed));
+        sl.positive("speed_limit_blend_rate", l.speed_limit_blend_rate);
+        sl.positive("gravity", l.gravity);
         sl.positive("ground_accel_rate", l.ground_accel_rate);
         sl.positive("ground_friction", l.ground_friction);
         sl.positive("stop_speed", l.stop_speed);
@@ -836,8 +953,22 @@ impl PlayerTuning {
         sl.positive("max_fall_speed", l.max_fall_speed);
         sl.non_negative("coyote_time", l.coyote_time);
         sl.non_negative("jump_buffer_time", l.jump_buffer_time);
-        sl.non_negative("landing_brake_min_impact", l.landing_brake_min_impact);
+        sl.non_negative("landing_brake_min_height", l.landing_brake_min_height);
         sl.open_unit("landing_brake", l.landing_brake);
+
+        self.direction.validate(&mut s.scope("direction"));
+        let f = &self.fall_damage;
+        let mut sf = s.scope("fall_damage");
+        sf.positive("min_height", f.min_height);
+        sf.less(
+            ("min_height", f.min_height),
+            ("lethal_height", f.lethal_height),
+        );
+        // Обычный прыжок на тот же уровень не ранит.
+        sf.less(
+            ("locomotion.jump_apex", l.jump_apex()),
+            ("min_height", f.min_height),
+        );
 
         self.slide.validate(&mut s.scope("slide"), l);
 
@@ -858,7 +989,13 @@ impl PlayerTuning {
         sc.angle("pitch_limit_deg", c.pitch_limit_deg, 89.9);
         sc.non_negative("lean_distance", c.lean_distance);
         sc.non_negative("lean_roll_deg", c.lean_roll_deg);
-        sc.positive("lean_speed", c.lean_speed);
+        sc.positive("lean_stiffness", c.lean_stiffness);
+        sc.positive("lean_damping", c.lean_damping);
+        // Пружина считается аналитически для недодемпфированного случая.
+        sc.open_unit(
+            "lean_damping / (2·√lean_stiffness)",
+            c.lean_damping / (2.0 * c.lean_stiffness.sqrt()),
+        );
         sc.positive("snap_turn_time", c.snap_turn_time);
 
         self.view.validate(&mut s.scope("view"));
@@ -867,7 +1004,12 @@ impl PlayerTuning {
         let mut se = s.scope("exposure");
         se.non_negative("standing", e.standing);
         se.non_negative("crouching", e.crouching);
+        se.non_negative("walking_bonus", e.walking_bonus);
         se.non_negative("running_bonus", e.running_bonus);
+        se.ordered(
+            ("walking_bonus", e.walking_bonus),
+            ("running_bonus", e.running_bonus),
+        );
         se.non_negative("sliding", e.sliding);
         se.non_negative("hanging", e.hanging);
         se.non_negative("traversing", e.traversing);
@@ -883,6 +1025,18 @@ impl SlideTuning {
         s.positive("exit_speed", self.exit_speed);
         s.positive("max_duration", self.max_duration);
         s.non_negative("steer_rate_deg", self.steer_rate_deg);
+        if !(self.max_steer_deg.is_finite() && (0.0..=180.0).contains(&self.max_steer_deg)) {
+            s.fail(
+                "max_steer_deg",
+                format!("должно быть в [0, 180]°, сейчас {}", self.max_steer_deg),
+            );
+        }
+        s.angle("slope_min_deg", self.slope_min_deg, 90.0);
+        s.angle("slope_max_deg", self.slope_max_deg, 90.0);
+        s.less(
+            ("slope_min_deg", self.slope_min_deg),
+            ("slope_max_deg", self.slope_max_deg),
+        );
         s.non_negative("cooldown", self.cooldown);
         // Подкат начинается на бегу: порог не выше скорости бега, иначе бегом его не начать.
         s.ordered(
@@ -893,15 +1047,54 @@ impl SlideTuning {
             ("min_entry_speed", self.min_entry_speed),
             ("max_entry_speed", self.max_entry_speed),
         );
-        // Подкат кончается медленнее, чем начинается, но не медленнее приседа: иначе он «ползёт».
+        // Подкат кончается медленнее, чем начинается. Выход может быть чуть медленнее приседа (Р53:
+        // выход 2,5 при приседе 2,9 — после подката тело разгоняется), но не медленнее медленного
+        // шага: иначе подкат «ползёт».
         s.less(
             ("exit_speed", self.exit_speed),
             ("min_entry_speed", self.min_entry_speed),
         );
         s.ordered(
-            ("locomotion.crouch_speed", l.crouch_speed),
+            ("locomotion.slow_walk_speed", l.slow_walk_speed),
             ("exit_speed", self.exit_speed),
         );
+    }
+}
+
+impl DirectionTuning {
+    fn validate(&self, s: &mut Scope<'_>) {
+        s.positive("blend_deg", self.blend_deg);
+        let half = self.blend_deg * 0.5;
+        // Зоны «вперёд — вбок — назад» идут по порядку, переходы не налезают друг на друга и на края.
+        s.less(
+            ("blend_deg / 2", half),
+            ("side_from_deg", self.side_from_deg),
+        );
+        s.ordered(
+            (
+                "side_from_deg + blend_deg",
+                self.side_from_deg + self.blend_deg,
+            ),
+            ("back_from_deg", self.back_from_deg),
+        );
+        s.ordered(
+            ("back_from_deg + blend_deg / 2", self.back_from_deg + half),
+            ("180", 180.0),
+        );
+        for (field, value) in [
+            ("slow_walk_side", self.slow_walk_side),
+            ("slow_walk_back", self.slow_walk_back),
+            ("walk_side", self.walk_side),
+            ("walk_back", self.walk_back),
+            ("run_side", self.run_side),
+            ("run_back", self.run_back),
+            ("crouch_side", self.crouch_side),
+            ("crouch_back", self.crouch_back),
+        ] {
+            if !(value.is_finite() && value > 0.0 && value <= 1.0) {
+                s.fail(field, format!("должно быть в (0, 1], сейчас {value}"));
+            }
+        }
     }
 }
 
@@ -1039,9 +1232,11 @@ impl NoiseTuning {
         let f = &self.footsteps;
         let mut sf = s.scope("footsteps");
         sf.unit("min_speed_ratio", f.min_speed_ratio);
+        sf.positive("slow_walk_stride", f.slow_walk_stride);
         sf.positive("walk_stride", f.walk_stride);
         sf.positive("run_stride", f.run_stride);
         sf.positive("crouch_stride", f.crouch_stride);
+        sf.non_negative("slow_walk_radius", f.slow_walk_radius);
         sf.non_negative("walk_radius", f.walk_radius);
         sf.non_negative("run_radius", f.run_radius);
         sf.non_negative("crouch_radius", f.crouch_radius);
@@ -1051,8 +1246,8 @@ impl NoiseTuning {
         ssd.positive("interval", sd.interval);
         let l = &self.landing;
         let mut sl = s.scope("landing");
-        sl.non_negative("min_impact_speed", l.min_impact_speed);
-        sl.non_negative("radius_per_impact_speed", l.radius_per_impact_speed);
+        sl.non_negative("min_fall_height", l.min_fall_height);
+        sl.non_negative("radius_per_meter", l.radius_per_meter);
         sl.non_negative("max_radius", l.max_radius);
         for kind in crate::noise::NoiseEvent::REQUIRED_EVENTS {
             match self.events.get(kind.key()) {
@@ -1124,7 +1319,9 @@ impl AbilityTuning {
                 format!("должно быть ≥ 1, сейчас {}", b.travel_ease_power),
             );
         }
+        sb.positive("max_rise", b.max_rise);
         sb.non_negative("max_air_rise", b.max_air_rise);
+        sb.ordered(("max_air_rise", b.max_air_rise), ("max_rise", b.max_rise));
         sb.ordered(
             ("ground_snap_distance", b.ground_snap_distance),
             ("air_ground_probe", b.air_ground_probe),
@@ -1152,8 +1349,45 @@ impl AbilityTuning {
         sm.positive("forward_reach", m.forward_reach);
         sm.non_negative("min_height", m.min_height);
         sm.ordered(("min_height", m.min_height), ("max_height", m.max_height));
-        sm.positive("duration", m.duration);
+        // Типы подъёма идут по высоте: низкий ⊂ средний ⊂ высокий.
+        sm.ordered(
+            ("min_height", m.min_height),
+            ("low_max_height", m.low_max_height),
+        );
+        sm.ordered(
+            ("low_max_height", m.low_max_height),
+            ("mid_max_height", m.mid_max_height),
+        );
+        sm.ordered(
+            ("mid_max_height", m.mid_max_height),
+            ("max_height", m.max_height),
+        );
+        sm.positive("low_duration", m.low_duration);
+        sm.positive("mid_duration", m.mid_duration);
+        sm.positive("high_duration", m.high_duration);
         sm.positive("from_hang_duration", m.from_hang_duration);
+        if !(m.low_opening_duration_scale.is_finite() && m.low_opening_duration_scale >= 1.0) {
+            sm.fail(
+                "low_opening_duration_scale",
+                format!("должно быть ≥ 1, сейчас {}", m.low_opening_duration_scale),
+            );
+        }
+        sm.non_negative("opening_width_margin", m.opening_width_margin);
+        sm.positive("vault_min_speed", m.vault_min_speed);
+        sm.unit("low_carry_momentum", m.low_carry_momentum);
+        sm.positive("grab_fall_speed_high", m.grab_fall_speed_high);
+        sm.less(
+            ("grab_fall_speed_high", m.grab_fall_speed_high),
+            ("grab_fall_speed_max", m.grab_fall_speed_max),
+        );
+        sm.ordered(
+            ("min_height", m.min_height),
+            ("grab_min_height_fast", m.grab_min_height_fast),
+        );
+        sm.ordered(
+            ("grab_min_height_fast", m.grab_min_height_fast),
+            ("max_height", m.max_height),
+        );
         sm.open_unit("rise_fraction", m.rise_fraction);
         if m.rise_ease_power.is_nan() || m.rise_ease_power < 1.0 {
             sm.fail(
@@ -1255,7 +1489,7 @@ mod tests {
 
     #[test]
     fn missing_field_is_an_error() {
-        let r = load_with_override("player", |t| t.replace("walk_speed = 3.4", ""));
+        let r = load_with_override("player", |t| t.replace("walk_speed = 4.0", ""));
         assert!(matches!(r, Err(ConfigError::Parse { .. })), "{r:?}");
     }
 
@@ -1268,7 +1502,7 @@ mod tests {
     #[test]
     fn out_of_range_values_are_all_reported() {
         let r = load_with_override("player", |t| {
-            t.replace("walk_speed = 3.4", "walk_speed = -1.0")
+            t.replace("walk_speed = 4.0", "walk_speed = -1.0")
                 .replace("fov_deg = 85.0", "fov_deg = 400.0")
         });
         let Err(ConfigError::Invalid(problems)) = r else {
@@ -1333,7 +1567,7 @@ mod tests {
     fn step_must_be_lower_than_mantle() {
         assert_rejected(
             "player",
-            "max_height = 0.4 ",
+            "max_height = 0.5 ",
             "max_height = 0.6 ",
             "player.steps",
         );
@@ -1353,7 +1587,7 @@ mod tests {
     fn acceleration_must_beat_friction() {
         assert_rejected(
             "player",
-            "ground_accel_rate = 12.0",
+            "ground_accel_rate = 10.0",
             "ground_accel_rate = 8.0",
             "ground_accel_rate",
         );
@@ -1361,7 +1595,7 @@ mod tests {
 
     #[test]
     fn snap_down_must_cover_step_height() {
-        assert_rejected("player", "snap_down = 0.45", "snap_down = 0.3", "snap_down");
+        assert_rejected("player", "snap_down = 0.55", "snap_down = 0.3", "snap_down");
     }
 
     #[test]
@@ -1420,7 +1654,7 @@ mod tests {
         // Выход из подката быстрее входа: подкат кончился бы сразу.
         assert_rejected(
             "player",
-            "exit_speed = 3.0",
+            "exit_speed = 2.5",
             "exit_speed = 6.0",
             "exit_speed",
         );
@@ -1431,17 +1665,17 @@ mod tests {
             "min_entry_speed = 7.0",
             "min_entry_speed",
         );
-        // Выход медленнее приседа: подкат «ползёт».
+        // Выход медленнее медленного шага: подкат «ползёт».
         assert_rejected(
             "player",
-            "exit_speed = 3.0",
-            "exit_speed = 2.0",
+            "exit_speed = 2.5",
+            "exit_speed = 1.5",
             "exit_speed",
         );
         assert_rejected(
             "player",
             "slide_eye_drop = 0.12",
-            "slide_eye_drop = 1.0",
+            "slide_eye_drop = 1.1",
             "slide_eye_drop",
         );
         assert_rejected(
@@ -1450,7 +1684,144 @@ mod tests {
             "slide_engage_distance = 2.0",
             "slide_engage_distance",
         );
-        assert_rejected("noise", "interval = 1.5", "interval = 0.0", "interval");
+        assert_rejected("noise", "interval = 2.0", "interval = 0.0", "interval");
+        assert_rejected(
+            "player",
+            "slope_max_deg = 40.0",
+            "slope_max_deg = 5.0",
+            "slope_max_deg",
+        );
+        assert_rejected(
+            "player",
+            "max_steer_deg = 45.0",
+            "max_steer_deg = 200.0",
+            "max_steer_deg",
+        );
+    }
+
+    #[test]
+    fn speed_modes_are_ordered() {
+        assert_rejected(
+            "player",
+            "slow_walk_speed = 2.0",
+            "slow_walk_speed = 5.0",
+            "walk_speed",
+        );
+        assert_rejected(
+            "player",
+            "speed_limit_blend_rate = 8.0",
+            "speed_limit_blend_rate = 0.0",
+            "speed_limit_blend_rate",
+        );
+        assert_rejected("player", "gravity = 15.0", "gravity = -1.0", "gravity");
+        assert_rejected(
+            "player",
+            "walking_bonus = 0.1",
+            "walking_bonus = 0.5",
+            "running_bonus",
+        );
+    }
+
+    #[test]
+    fn direction_zones_are_validated() {
+        assert_rejected(
+            "player",
+            "back_from_deg = 140.0",
+            "back_from_deg = 80.0",
+            "back_from_deg",
+        );
+        assert_rejected(
+            "player",
+            "blend_deg = 20.0",
+            "blend_deg = 150.0",
+            "side_from_deg",
+        );
+        assert_rejected("player", "run_back = 0.55", "run_back = 0.0", "run_back");
+        assert_rejected("player", "walk_side = 0.7", "walk_side = 1.5", "walk_side");
+    }
+
+    #[test]
+    fn fall_damage_is_validated() {
+        assert_rejected(
+            "player",
+            "lethal_height = 17.0",
+            "lethal_height = 5.0",
+            "lethal_height",
+        );
+        // Порог урона ниже вершины обычного прыжка: прыжок на месте ранил бы.
+        assert_rejected(
+            "player",
+            "min_height = 8.0 ",
+            "min_height = 1.0 ",
+            "fall_damage.min_height",
+        );
+    }
+
+    #[test]
+    fn ordinary_jump_must_land_silently() {
+        assert_rejected(
+            "noise",
+            "min_fall_height = 2.5",
+            "min_fall_height = 1.5",
+            "min_fall_height",
+        );
+        assert_rejected(
+            "player",
+            "jump_velocity = 7.7",
+            "jump_velocity = 9.5",
+            "min_fall_height",
+        );
+    }
+
+    #[test]
+    fn lean_spring_must_be_underdamped() {
+        assert_rejected(
+            "player",
+            "lean_damping = 12.0",
+            "lean_damping = 20.0",
+            "lean_damping",
+        );
+    }
+
+    #[test]
+    fn mantle_and_blink_limits_are_validated() {
+        assert_rejected(
+            "abilities",
+            "low_max_height = 1.25",
+            "low_max_height = 1.7",
+            "mid_max_height",
+        );
+        assert_rejected(
+            "abilities",
+            "grab_fall_speed_max = 20.0",
+            "grab_fall_speed_max = 5.0",
+            "grab_fall_speed_max",
+        );
+        assert_rejected(
+            "abilities",
+            "low_opening_duration_scale = 1.5",
+            "low_opening_duration_scale = 0.5",
+            "low_opening_duration_scale",
+        );
+        assert_rejected(
+            "abilities",
+            "vault_min_speed = 5.0",
+            "vault_min_speed = 9.0",
+            "vault_min_speed",
+        );
+        assert_rejected(
+            "abilities",
+            "vault_min_speed = 5.0",
+            "vault_min_speed = 3.0",
+            "vault_min_speed",
+        );
+        assert_rejected(
+            "player",
+            "landing_brake_min_height = 2.5",
+            "landing_brake_min_height = 1.5",
+            "landing_brake_min_height",
+        );
+        assert_rejected("abilities", "max_rise = 5.0", "max_rise = 0.5", "max_rise");
     }
 
     #[test]

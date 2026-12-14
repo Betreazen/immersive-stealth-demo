@@ -15,6 +15,16 @@
 //!   на него. Иначе он падает, а метка рисуется в точке падения.
 //! - **Магнит уступа.** Если основной прицел ушёл в воздух, лучи чуть ниже прицела
 //!   (`ledge_magnet_angles_deg`) ищут край, на который можно встать или повиснуть.
+//! - **Предел подъёма (Р40).** Ступни после рывка не выше старта на `max_rise`: если встать на уступ
+//!   слишком высоко, игрок повисает на его краю (если вис укладывается в предел), иначе рывка нет.
+//! - **Низкая точка (Р52).** Если в точке прибытия помещается только присевшее тело (проём не ниже
+//!   роста в приседе + `mantle.clearance` и не уже тела + `mantle.opening_width_margin`), игрок
+//!   прибывает в приседе.
+//!
+//! Забирание (`find_mantle`) — три типа по высоте края (Р40): низкий «шаг вверх» (он же
+//! перемахивание на бегу, Р21), средний и высокий. В низкий проём забираются только нарочно и
+//! медленнее (Р52); с телом на плечах забираться нельзя; в падении край ловится только при умеренной
+//! скорости падения.
 //!
 //! Ступени (`plan_step_up`) — алгоритм majikayogames/SimpleFPSController (CC0) и mrezai/GodotStairs
 //! (MIT) на примитивах [`SpatialQuery`], с требованием глубины площадки, как у `CharacterAutostep`
@@ -56,6 +66,115 @@ pub struct Ledge {
     pub top_feet: Vec3,
     /// Горизонтальная нормаль стены, смотрит от стены к игроку.
     pub wall_normal: Vec3,
+    /// Над краем место только для присевшего тела (низкий проём, Р52).
+    pub crouch_only: bool,
+}
+
+/// Тип подъёма на уступ по высоте края над ступнями (Р40).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MantleKind {
+    /// «Шаг вверх»; он же перемахивание на бегу.
+    Low,
+    Mid,
+    High,
+}
+
+impl MantleKind {
+    /// Числовой код для Godot. Порядок стабилен.
+    pub const fn code(self) -> i64 {
+        match self {
+            Self::Low => 0,
+            Self::Mid => 1,
+            Self::High => 2,
+        }
+    }
+
+    /// Тип по коду из Godot; `None` — неизвестный код.
+    pub const fn from_code(code: i64) -> Option<Self> {
+        match code {
+            0 => Some(Self::Low),
+            1 => Some(Self::Mid),
+            2 => Some(Self::High),
+            _ => None,
+        }
+    }
+
+    /// Подъём из виса — всегда высокий: тело поднимается на всю длину рук (и теряет скорость как
+    /// высокий подъём).
+    pub const FROM_HANG: Self = Self::High;
+
+    /// Тип по высоте края `rise` над ступнями.
+    pub fn of(mantle: &MantleTuning, rise: f32) -> Self {
+        if rise <= mantle.low_max_height {
+            Self::Low
+        } else if rise <= mantle.mid_max_height {
+            Self::Mid
+        } else {
+            Self::High
+        }
+    }
+
+    /// Длительность подъёма этого типа; в низкий проём — в `low_opening_duration_scale` раз дольше.
+    pub fn duration(self, mantle: &MantleTuning, crouch_only: bool) -> f32 {
+        let base = match self {
+            Self::Low => mantle.low_duration,
+            Self::Mid => mantle.mid_duration,
+            Self::High => mantle.high_duration,
+        };
+        base * opening_scale(mantle, crouch_only)
+    }
+
+    /// Доля скорости подхода, остающаяся после подъёма.
+    pub fn carry_momentum(self, mantle: &MantleTuning) -> f32 {
+        match self {
+            Self::Low => mantle.low_carry_momentum,
+            Self::Mid | Self::High => mantle.carry_momentum,
+        }
+    }
+}
+
+/// Длительность подъёма из виса; в низкий проём — дольше в `low_opening_duration_scale` раз.
+pub fn hang_mantle_duration(mantle: &MantleTuning, crouch_only: bool) -> f32 {
+    mantle.from_hang_duration * opening_scale(mantle, crouch_only)
+}
+
+fn opening_scale(mantle: &MantleTuning, crouch_only: bool) -> f32 {
+    if crouch_only {
+        mantle.low_opening_duration_scale
+    } else {
+        1.0
+    }
+}
+
+/// Что запустило забирание.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MantleTrigger {
+    /// Нажатие (прыжок у края или удержание прыжка в полёте).
+    Deliberate,
+    /// Перемахивание само, без нажатия, на горизонтальной скорости `speed` (Р21).
+    Vault { speed: f32 },
+}
+
+/// Запрос забирания перед игроком.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MantleQuery {
+    pub feet: Vec3,
+    /// Куда тянуться (взгляд или, для перемахивания, направление бега).
+    pub facing: Vec3,
+    /// Скорость падения, м/с (0 — на земле или летит вверх).
+    pub fall_speed: f32,
+    /// Несёт тело на плечах: забираться нельзя (Р52). Переноса тел пока нет — флаг ждёт его.
+    pub carrying_body: bool,
+    pub trigger: MantleTrigger,
+}
+
+/// Найденное забирание.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MantlePlan {
+    pub ledge: Ledge,
+    pub kind: MantleKind,
+    /// Длительность подъёма, с.
+    pub duration: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,6 +213,8 @@ pub struct BlinkPlan {
     pub fall_height: f32,
     /// Скорость после прибытия: рывок переходит в движение.
     pub exit_velocity: Vec3,
+    /// В точке прибытия помещается только присевшее тело: прибытие в приседе (Р52).
+    pub crouched: bool,
 }
 
 /// Настройки, нужные для перемещений, одним набором.
@@ -102,7 +223,41 @@ pub struct TraversalRules<'a> {
     pub blink: &'a BlinkTuning,
     pub ledge: &'a LedgeTuning,
     pub mantle: &'a MantleTuning,
+    /// Тело стоя (или в текущей стойке — для ступеней).
     pub body: BodyShape,
+    /// Рост в приседе, м: из него выводится минимальный низкий проём.
+    pub crouch_height: f32,
+}
+
+impl TraversalRules<'_> {
+    /// Наименьший проём для присевшего тела (Р52): высота — рост в приседе + `mantle.clearance`,
+    /// ширина — диаметр тела + `mantle.opening_width_margin`.
+    pub fn opening_body(&self) -> BodyShape {
+        BodyShape {
+            radius: self.body.radius + self.mantle.opening_width_margin * 0.5,
+            height: self.crouch_height + self.mantle.clearance,
+        }
+    }
+}
+
+/// Как помещается тело со ступнями в `feet`: `Some(false)` — стоя, `Some(true)` — только в приседе
+/// (в проёме не меньше [`TraversalRules::opening_body`]), `None` — никак.
+fn stance_at(world: &impl SpatialQuery, rules: &TraversalRules<'_>, feet: Vec3) -> Option<bool> {
+    let lifted = lift(feet, rules.ledge);
+    // Проём ровно наименьшей ширины должен подходить: касание косяков — не пересечение, поэтому по
+    // ширине допускается один зазор `surface_skin` (по высоте его даёт подъём ступней `lift`).
+    let opening = rules.opening_body();
+    let touching = BodyShape {
+        radius: opening.radius - rules.ledge.surface_skin * 0.5,
+        ..opening
+    };
+    if world.body_fits(lifted, rules.body) {
+        Some(false)
+    } else if world.body_fits(lifted, touching) {
+        Some(true)
+    } else {
+        None
+    }
 }
 
 /// Ищет уступ над точкой попадания в стену. `search_height` — как высоко над точкой искать верх.
@@ -142,13 +297,12 @@ pub fn find_ledge(
     }
 
     let top_feet = Vec3::new(inside.x, top.point.y, inside.z);
-    if !world.body_fits(lift(top_feet, ledge), rules.body) {
-        return None;
-    }
+    let crouch_only = stance_at(world, rules, top_feet)?;
     Some(Ledge {
         edge: Vec3::new(wall_hit.point.x, top.point.y, wall_hit.point.z),
         top_feet,
         wall_normal,
+        crouch_only,
     })
 }
 
@@ -195,12 +349,15 @@ pub fn plan_blink(
         eye,
         dir: aim.try_normalize()?,
     };
-    let far_enough = |a: &Arrival| a.plan.feet.distance(feet) >= rules.blink.min_range;
-    let primary = cast_blink(world, rules, &aim, aim.dir).filter(far_enough);
+    let fits_rules = |a: &Arrival| {
+        a.plan.feet.distance(feet) >= rules.blink.min_range
+            && a.plan.feet.y - feet.y <= rules.blink.max_rise
+    };
+    let primary = cast_blink(world, rules, &aim, aim.dir).filter(fits_rules);
     let arrival = match primary {
         Some(a) if a.via != Via::Air => Some(a),
         _ => ledge_magnet(world, rules, &aim)
-            .filter(far_enough)
+            .filter(fits_rules)
             .or(primary),
     };
     arrival.map(|a| with_exit_velocity(rules, feet, a.plan))
@@ -254,19 +411,24 @@ fn plan_wall(
     let ledge_rules = rules.ledge;
     let normal = horizontal(hit.normal).try_normalize()?;
     let at_wall = hit.point + normal * (rules.body.radius + ledge_rules.surface_skin);
+    let within_rise = |feet: Vec3| feet.y - aim.feet.y <= rules.blink.max_rise;
 
     if let Some(ledge) = find_ledge(world, rules, hit, ledge_rules.search_height) {
         let rise = ledge.top_feet.y - hit.point.y;
         let travel = ledge.top_feet.distance(aim.feet);
-        if rise <= rules.blink.climb_allowance && travel <= rules.blink.max_range {
+        if rise <= rules.blink.climb_allowance
+            && travel <= rules.blink.max_range
+            && within_rise(ledge.top_feet)
+        {
             return Some(Arrival {
-                plan: stand(ledge.top_feet),
+                plan: stand(ledge.top_feet, ledge.crouch_only),
                 via: Via::Ledge,
             });
         }
+        // Встать не дотянулся (дальность, высота над прицелом или предел подъёма) — повиснуть.
         let hang_feet = hang_position(rules, &ledge);
         let reachable = ledge.edge.y - at_wall.y <= ledge_rules.hang_reach;
-        if reachable && world.body_fits(hang_feet, rules.body) {
+        if reachable && within_rise(hang_feet) && world.body_fits(hang_feet, rules.body) {
             return Some(Arrival {
                 plan: BlinkPlan {
                     outcome: BlinkOutcome::Hang,
@@ -275,6 +437,7 @@ fn plan_wall(
                     ledge: Some(ledge),
                     fall_height: 0.0,
                     exit_velocity: Vec3::ZERO,
+                    crouched: false,
                 },
                 via: Via::Ledge,
             });
@@ -301,10 +464,10 @@ fn settle_on_floor(
     dir: Vec3,
     point: Vec3,
 ) -> Option<Arrival> {
-    let spot = fit_or_back_off(world, rules, point, aim.eye)?;
+    let (spot, _) = fit_or_back_off(world, rules, point, aim.eye)?;
     match floor_below(world, rules, spot, rules.blink.ground_snap_distance) {
-        Some(floor) => Some(Arrival {
-            plan: stand(floor),
+        Some((floor, crouched)) => Some(Arrival {
+            plan: stand(floor, crouched),
             via: Via::Floor,
         }),
         None => air_arrival(world, rules, aim, dir, spot + aim.eye_offset()),
@@ -338,17 +501,16 @@ fn air_arrival(
     let floor = world
         .cast_ray(eyes, target - Vec3::Y * b.air_ground_probe)
         .filter(|g| g.normal.y >= rules.ledge.floor_min_normal_y)
-        .map(|g| g.point)
-        .filter(|&f| world.body_fits(lift(f, rules.ledge), rules.body));
-    if let Some(floor) = floor {
+        .and_then(|g| stance_at(world, rules, g.point).map(|crouched| (g.point, crouched)));
+    if let Some((floor, crouched)) = floor {
         return Some(Arrival {
-            plan: stand(floor),
+            plan: stand(floor, crouched),
             via: Via::Air,
         });
     }
 
     // Отступ к стартовым ступням: обе точки не выше потолка подъёма, значит и любая между ними.
-    let spot = fit_or_back_off(world, rules, target, aim.feet)?;
+    let (spot, crouched) = fit_or_back_off(world, rules, target, aim.feet)?;
     let landing = world
         .cast_ray(
             lift(spot, rules.ledge),
@@ -364,42 +526,43 @@ fn air_arrival(
             ledge: None,
             fall_height: landing.map_or(b.fall_preview_distance, |g| spot.y - g.y),
             exit_velocity: Vec3::ZERO,
+            crouched,
         },
         via: Via::Air,
     })
 }
 
-/// Пол под `spot` не дальше `depth`, на котором помещается тело.
+/// Пол под `spot` не дальше `depth`, на котором помещается тело: (пол, только в приседе).
 fn floor_below(
     world: &impl SpatialQuery,
     rules: &TraversalRules<'_>,
     spot: Vec3,
     depth: f32,
-) -> Option<Vec3> {
+) -> Option<(Vec3, bool)> {
     world
         .cast_ray(lift(spot, rules.ledge), spot - Vec3::Y * depth)
         .filter(|g| g.normal.y >= rules.ledge.floor_min_normal_y)
-        .map(|g| g.point)
-        .filter(|&floor| world.body_fits(lift(floor, rules.ledge), rules.body))
+        .and_then(|g| stance_at(world, rules, g.point).map(|crouched| (g.point, crouched)))
 }
 
-/// Ближайшая к `target` точка на отрезке к `toward`, где помещается тело.
+/// Ближайшая к `target` точка на отрезке к `toward`, где помещается тело: (точка, только в приседе).
+/// В самой точке прицела низкий проём лучше отступа: игрок прибывает туда, куда целился, в приседе.
 fn fit_or_back_off(
     world: &impl SpatialQuery,
     rules: &TraversalRules<'_>,
     target: Vec3,
     toward: Vec3,
-) -> Option<Vec3> {
+) -> Option<(Vec3, bool)> {
     let back = (toward - target).normalize_or_zero();
     // Отступ не дальше `toward`: иначе кандидат окажется за спиной, возможно за стеной.
     let max_back = toward.distance(target);
     (0..=rules.blink.max_backoff_steps)
         .map(|i| (rules.blink.backoff_step * i as f32).min(max_back))
         .map(|offset| target + back * offset)
-        .find(|&candidate| world.body_fits(lift(candidate, rules.ledge), rules.body))
+        .find_map(|candidate| stance_at(world, rules, candidate).map(|c| (candidate, c)))
 }
 
-fn stand(feet: Vec3) -> BlinkPlan {
+fn stand(feet: Vec3, crouched: bool) -> BlinkPlan {
     BlinkPlan {
         outcome: BlinkOutcome::Stand,
         feet,
@@ -407,6 +570,7 @@ fn stand(feet: Vec3) -> BlinkPlan {
         ledge: None,
         fall_height: 0.0,
         exit_velocity: Vec3::ZERO,
+        crouched,
     }
 }
 
@@ -446,35 +610,65 @@ pub fn mantle_point(start: Vec3, top: Vec3, mantle: &MantleTuning, progress: f32
     )
 }
 
-/// Скорость после подъёма на уступ: доля `carry_momentum` от скорости, с которой игрок шёл,
-/// по направлению на уступ.
+/// Скорость после подъёма на уступ: доля скорости `entry_speed`, с которой игрок шёл (у низкого
+/// подъёма — `low_carry_momentum`, у остальных — `carry_momentum`), по направлению на уступ.
 pub fn mantle_exit_velocity(
     start: Vec3,
     top: Vec3,
     mantle: &MantleTuning,
     entry_speed: f32,
+    kind: MantleKind,
 ) -> Vec3 {
-    horizontal(top - start).normalize_or_zero() * entry_speed.max(0.0) * mantle.carry_momentum
+    horizontal(top - start).normalize_or_zero() * entry_speed.max(0.0) * kind.carry_momentum(mantle)
 }
 
-/// Ищет уступ для забирания перед игроком: ящик, подоконник, край крыши.
+/// Хватает ли горизонтальной скорости `speed` (м/с), чтобы перемахнуть без нажатия (Р21).
+pub fn vault_speed_reached(mantle: &MantleTuning, speed: f32) -> bool {
+    speed >= mantle.vault_min_speed
+}
+
+/// Ищет уступ для забирания перед игроком: ящик, подоконник, край крыши, окно.
+///
+/// Правила: с телом на плечах — нельзя; в падении быстрее `grab_fall_speed_max` — нельзя, быстрее
+/// `grab_fall_speed_high` — только за края не ниже `grab_min_height_fast`; перемахивание на бегу —
+/// только низкий тип, не медленнее `vault_min_speed` и не в низкий проём (туда — только нарочно).
 pub fn find_mantle(
     world: &impl SpatialQuery,
     rules: &TraversalRules<'_>,
-    feet: Vec3,
-    facing: Vec3,
-) -> Option<Ledge> {
+    query: &MantleQuery,
+) -> Option<MantlePlan> {
     let mantle = rules.mantle;
-    let forward = horizontal(facing).try_normalize()?;
-    let from = feet + Vec3::Y * mantle.min_height.max(rules.ledge.surface_skin);
+    if query.carrying_body || query.fall_speed > mantle.grab_fall_speed_max {
+        return None;
+    }
+    if let MantleTrigger::Vault { speed } = query.trigger
+        && !vault_speed_reached(mantle, speed)
+    {
+        return None;
+    }
+    let forward = horizontal(query.facing).try_normalize()?;
+    let from = query.feet + Vec3::Y * mantle.min_height.max(rules.ledge.surface_skin);
     let to = from + forward * (rules.body.radius + mantle.forward_reach);
     let wall = world.cast_ray(from, to)?;
     let search_height = (mantle.max_height - mantle.min_height).max(rules.ledge.surface_skin);
     let ledge = find_ledge(world, rules, &wall, search_height)?;
-    let rise = ledge.top_feet.y - feet.y;
-    (mantle.min_height..=mantle.max_height)
-        .contains(&rise)
-        .then_some(ledge)
+    let rise = ledge.top_feet.y - query.feet.y;
+    if !(mantle.min_height..=mantle.max_height).contains(&rise) {
+        return None;
+    }
+    if query.fall_speed > mantle.grab_fall_speed_high && rise < mantle.grab_min_height_fast {
+        return None;
+    }
+    let kind = MantleKind::of(mantle, rise);
+    let vault = matches!(query.trigger, MantleTrigger::Vault { .. });
+    if vault && (kind != MantleKind::Low || ledge.crouch_only) {
+        return None;
+    }
+    Some(MantlePlan {
+        ledge,
+        kind,
+        duration: kind.duration(mantle, ledge.crouch_only),
+    })
 }
 
 /// Автоподъём на ступень: на сколько поднять тело перед движением.
@@ -619,6 +813,7 @@ mod tests {
     use crate::config::StepTuning;
     use crate::rng::Pcg32;
     use crate::test_support::{BoxWorld, tuning};
+    use glam::Vec2;
 
     struct Fixture {
         blink: BlinkTuning,
@@ -626,6 +821,7 @@ mod tests {
         mantle: MantleTuning,
         steps: StepTuning,
         body: BodyShape,
+        crouch_height: f32,
     }
 
     impl Fixture {
@@ -640,6 +836,7 @@ mod tests {
                     radius: t.player.body.radius,
                     height: t.player.body.stand_height,
                 },
+                crouch_height: t.player.body.crouch_height,
             }
         }
 
@@ -649,6 +846,7 @@ mod tests {
                 ledge: &self.ledge,
                 mantle: &self.mantle,
                 body: self.body,
+                crouch_height: self.crouch_height,
             }
         }
     }
@@ -912,8 +1110,13 @@ mod tests {
                         "{aim:?}: {plan:?}"
                     );
                 }
+                let body = if plan.crouched {
+                    f.rules().opening_body()
+                } else {
+                    f.body
+                };
                 assert!(
-                    world.body_fits(lift(plan.feet, &f.ledge), f.body),
+                    world.body_fits(lift(plan.feet, &f.ledge), body),
                     "{aim:?}: {plan:?}"
                 );
             }
@@ -925,14 +1128,14 @@ mod tests {
         let f = Fixture::new();
         let facing = Vec3::NEG_Z;
         let crate_world = ground().with_box(Vec3::new(-1.0, 0.0, -2.0), Vec3::new(1.0, 1.2, -0.6));
-        let ledge = find_mantle(&crate_world, &f.rules(), FEET, facing).unwrap();
-        assert!((ledge.top_feet.y - 1.2).abs() < 1e-3);
+        let plan = find_mantle(&crate_world, &f.rules(), &press(FEET, facing)).unwrap();
+        assert!((plan.ledge.top_feet.y - 1.2).abs() < 1e-3);
 
         let step = ground().with_box(Vec3::new(-1.0, 0.0, -2.0), Vec3::new(1.0, 0.3, -0.6));
-        assert!(find_mantle(&step, &f.rules(), FEET, facing).is_none());
+        assert!(find_mantle(&step, &f.rules(), &press(FEET, facing)).is_none());
 
         let wall = ground().with_box(Vec3::new(-1.0, 0.0, -2.0), Vec3::new(1.0, 6.0, -0.6));
-        assert!(find_mantle(&wall, &f.rules(), FEET, facing).is_none());
+        assert!(find_mantle(&wall, &f.rules(), &press(FEET, facing)).is_none());
     }
 
     #[test]
@@ -976,7 +1179,8 @@ mod tests {
     #[test]
     fn mantle_keeps_part_of_the_approach_speed() {
         let f = Fixture::new();
-        let v = mantle_exit_velocity(Vec3::ZERO, Vec3::new(0.0, 1.2, -0.8), &f.mantle, 3.0);
+        let top = Vec3::new(0.0, 1.4, -0.8);
+        let v = mantle_exit_velocity(Vec3::ZERO, top, &f.mantle, 3.0, MantleKind::Mid);
         assert!(v.distance(Vec3::NEG_Z * 3.0 * f.mantle.carry_momentum) < 1e-5);
     }
 
@@ -1017,7 +1221,11 @@ mod tests {
         let f = Fixture::new();
         let motion = walk_motion(Vec3::NEG_Z);
         let up = |world: &BoxWorld| plan_step_up(world, &f.rules(), &f.steps, FEET, motion);
-        assert_eq!(up(&step_world(0.45, 0.3)), None, "выше max_height");
+        assert_eq!(
+            up(&step_world(f.steps.max_height + 0.05, 0.3)),
+            None,
+            "выше max_height"
+        );
         assert_eq!(
             up(&step_world(0.25, 0.08)),
             None,
@@ -1077,10 +1285,345 @@ mod tests {
         let f = Fixture::new();
         // Ступени уже радиуса тела: центр уже над ступенью ниже через одну, а дно тела — над соседней.
         let stairs = ground()
-            .with_box(Vec3::new(-5.0, 0.0, -0.6), Vec3::new(5.0, 0.25, -0.3))
-            .with_box(Vec3::new(-5.0, 0.0, -5.0), Vec3::new(5.0, 0.5, -0.6));
+            .with_box(Vec3::new(-5.0, 0.0, -0.7), Vec3::new(5.0, 0.25, -0.3))
+            .with_box(Vec3::new(-5.0, 0.0, -5.0), Vec3::new(5.0, 0.5, -0.7));
         let feet = Vec3::new(0.0, 0.5, -0.25);
         let drop = plan_step_down(&stairs, &f.rules(), &f.steps, feet, walk_motion(Vec3::Z));
         assert!(drop.is_some_and(|d| (d - 0.25).abs() < 1e-3), "{drop:?}");
+    }
+
+    // --- Р40, Р52, Р53: типы подъёма, зацеп в падении, низкие проёмы, предел подъёма телепорта ----
+
+    /// Нарочное забирание с земли.
+    fn press(feet: Vec3, facing: Vec3) -> MantleQuery {
+        MantleQuery {
+            feet,
+            facing,
+            fall_speed: 0.0,
+            carrying_body: false,
+            trigger: MantleTrigger::Deliberate,
+        }
+    }
+
+    /// Ящик высотой `height` прямо перед игроком (по −Z).
+    fn crate_of(height: f32) -> BoxWorld {
+        ground().with_box(Vec3::new(-1.0, 0.0, -3.0), Vec3::new(1.0, height, -0.6))
+    }
+
+    #[test]
+    fn mantle_kind_codes_round_trip() {
+        for kind in [MantleKind::Low, MantleKind::Mid, MantleKind::High] {
+            assert_eq!(MantleKind::from_code(kind.code()), Some(kind));
+        }
+        assert_eq!(MantleKind::from_code(7), None);
+    }
+
+    #[test]
+    fn mantle_type_is_chosen_by_edge_height() {
+        let f = Fixture::new();
+        let m = &f.mantle;
+        for (height, kind, duration) in [
+            (0.8, MantleKind::Low, m.low_duration),
+            (m.low_max_height, MantleKind::Low, m.low_duration),
+            (1.4, MantleKind::Mid, m.mid_duration),
+            (1.9, MantleKind::High, m.high_duration),
+        ] {
+            let plan = find_mantle(&crate_of(height), &f.rules(), &press(FEET, Vec3::NEG_Z))
+                .unwrap_or_else(|| panic!("край {height} м"));
+            assert_eq!(plan.kind, kind, "край {height} м");
+            assert!((plan.duration - duration).abs() < 1e-6);
+            assert!(!plan.ledge.crouch_only);
+        }
+        assert_eq!(
+            (m.low_duration, m.mid_duration, m.high_duration),
+            (0.2, 0.3, 0.45)
+        );
+        assert!(find_mantle(&crate_of(2.2), &f.rules(), &press(FEET, Vec3::NEG_Z)).is_none());
+    }
+
+    #[test]
+    fn low_mantle_keeps_full_speed_others_keep_part() {
+        let f = Fixture::new();
+        let top = Vec3::new(0.0, 1.0, -0.8);
+        let low = mantle_exit_velocity(Vec3::ZERO, top, &f.mantle, 4.0, MantleKind::Low);
+        let high = mantle_exit_velocity(Vec3::ZERO, top, &f.mantle, 4.0, MantleKind::High);
+        assert!((low.length() - 4.0 * f.mantle.low_carry_momentum).abs() < 1e-5);
+        assert!((high.length() - 4.0 * f.mantle.carry_momentum).abs() < 1e-5);
+    }
+
+    /// Р40: в падении быстрее 10 м/с — только края не ниже 1,5 м; быстрее 20 м/с — никаких.
+    #[test]
+    fn in_fall_grab_depends_on_fall_speed() {
+        let f = Fixture::new();
+        let m = &f.mantle;
+        let falling = |height: f32, speed: f32| {
+            find_mantle(
+                &crate_of(height),
+                &f.rules(),
+                &MantleQuery {
+                    fall_speed: speed,
+                    ..press(FEET, Vec3::NEG_Z)
+                },
+            )
+            .is_some()
+        };
+        let slow = m.grab_fall_speed_high - 1.0;
+        let fast = (m.grab_fall_speed_high + m.grab_fall_speed_max) * 0.5;
+        let too_fast = m.grab_fall_speed_max + 1.0;
+        assert!(falling(1.0, slow), "медленно — низкий край ловится");
+        assert!(!falling(1.0, fast), "быстро — низкий край не ловится");
+        assert!(
+            falling(m.grab_min_height_fast + 0.1, fast),
+            "быстро — высокий ловится"
+        );
+        assert!(!falling(1.9, too_fast), "очень быстро — никакой");
+    }
+
+    #[test]
+    fn carry_forbids_mantle() {
+        let f = Fixture::new();
+        let carrying = MantleQuery {
+            carrying_body: true,
+            ..press(FEET, Vec3::NEG_Z)
+        };
+        assert!(find_mantle(&crate_of(1.0), &f.rules(), &press(FEET, Vec3::NEG_Z)).is_some());
+        assert!(find_mantle(&crate_of(1.0), &f.rules(), &carrying).is_none());
+        let (opening, _) = low_opening(&f, 0.0, 0.0);
+        assert!(find_mantle(&opening, &f.rules(), &carrying).is_none());
+    }
+
+    #[test]
+    fn vault_only_over_low_obstacles_at_sprint_speed() {
+        let f = Fixture::new();
+        let m = &f.mantle;
+        let vault = |height: f32, speed: f32| {
+            find_mantle(
+                &crate_of(height),
+                &f.rules(),
+                &MantleQuery {
+                    trigger: MantleTrigger::Vault { speed },
+                    ..press(FEET, Vec3::NEG_Z)
+                },
+            )
+        };
+        let plan = vault(1.0, m.vault_min_speed).expect("перемахивание с рывка");
+        assert_eq!(plan.kind, MantleKind::Low);
+        assert!(
+            vault(1.0, m.vault_min_speed - 0.5).is_none(),
+            "медленно — не само"
+        );
+        assert!(
+            vault(1.5, m.vault_min_speed + 1.0).is_none(),
+            "средний край — только нарочно"
+        );
+    }
+
+    const SILL: f32 = 0.9;
+
+    /// Проём в толстой стене перед игроком: подоконник `SILL`, высота и ширина — наименьший проём
+    /// для присевшего тела (выведенный из тела, Р52) плюс `extra_height` и `extra_width`.
+    /// Возвращает мир и размеры проёма (высота, ширина).
+    fn low_opening(f: &Fixture, extra_height: f32, extra_width: f32) -> (BoxWorld, Vec2) {
+        let opening = f.rules().opening_body();
+        let (h, w) = (
+            opening.height + extra_height,
+            2.0 * opening.radius + extra_width,
+        );
+        let (face, back) = (-0.6, -2.0);
+        let top = SILL + h;
+        let world = ground()
+            // Подоконник и пол за ним на его высоте.
+            .with_box(Vec3::new(-3.0, 0.0, -8.0), Vec3::new(3.0, SILL, face))
+            // Перемычка над проёмом и боковые стенки.
+            .with_box(Vec3::new(-3.0, top, back), Vec3::new(3.0, 5.0, face))
+            .with_box(Vec3::new(-3.0, SILL, back), Vec3::new(-w * 0.5, top, face))
+            .with_box(Vec3::new(w * 0.5, SILL, back), Vec3::new(3.0, top, face));
+        (world, Vec2::new(h, w))
+    }
+
+    /// Р52: наименьший низкий проём выводится из тела: ≈ 1,26 × 0,9 м при радиусе 0,4 и приседе 1,2.
+    #[test]
+    fn minimum_low_opening_is_derived_from_the_body() {
+        let f = Fixture::new();
+        let o = f.rules().opening_body();
+        let expected_h = f.crouch_height + f.mantle.clearance;
+        let expected_w = 2.0 * f.body.radius + f.mantle.opening_width_margin;
+        assert!((o.height - expected_h).abs() < 1e-6);
+        assert!((2.0 * o.radius - expected_w).abs() < 1e-6);
+        assert!((o.height - 1.26).abs() < 1e-3 && (2.0 * o.radius - 0.9).abs() < 1e-3);
+    }
+
+    #[test]
+    fn mantle_into_low_opening_ends_crouched() {
+        let f = Fixture::new();
+        let (world, size) = low_opening(&f, 0.02, 0.02);
+        let plan = find_mantle(&world, &f.rules(), &press(FEET, Vec3::NEG_Z))
+            .unwrap_or_else(|| panic!("в проём {size} можно забраться"));
+        assert!(plan.ledge.crouch_only, "стоя не помещается — в приседе");
+        assert!((plan.ledge.top_feet.y - SILL).abs() < 1e-3);
+        let normal = plan.kind.duration(&f.mantle, false);
+        assert!((plan.duration - normal * f.mantle.low_opening_duration_scale).abs() < 1e-6);
+        assert!((f.mantle.low_opening_duration_scale - 1.5).abs() < 1e-6);
+        assert!(
+            (hang_mantle_duration(&f.mantle, true) - f.mantle.from_hang_duration * 1.5).abs()
+                < 1e-6
+        );
+    }
+
+    #[test]
+    fn opening_below_crouch_height_is_refused() {
+        let f = Fixture::new();
+        for (extra_h, extra_w) in [(-0.03, 0.02), (0.02, -0.03)] {
+            let (world, size) = low_opening(&f, extra_h, extra_w);
+            assert!(
+                find_mantle(&world, &f.rules(), &press(FEET, Vec3::NEG_Z)).is_none(),
+                "проём {size} меньше наименьшего"
+            );
+        }
+    }
+
+    #[test]
+    fn no_low_opening_vault_at_run() {
+        let f = Fixture::new();
+        let (world, _) = low_opening(&f, 0.02, 0.02);
+        let vault = MantleQuery {
+            trigger: MantleTrigger::Vault {
+                speed: f.mantle.vault_min_speed + 1.0,
+            },
+            ..press(FEET, Vec3::NEG_Z)
+        };
+        assert!(SILL <= f.mantle.low_max_height, "край по высоте — низкий");
+        assert!(find_mantle(&world, &f.rules(), &vault).is_none());
+        assert!(find_mantle(&world, &f.rules(), &press(FEET, Vec3::NEG_Z)).is_some());
+    }
+
+    /// Окно-вход в стене толщиной `depth`: подоконник `SILL`, проём 1,3 × 0,9 м (стандарт уровня),
+    /// за стеной — комната с полом на `drop` ниже подоконника. Глубокий подоконник — пол ниши.
+    fn window_niche(depth: f32, drop: f32) -> BoxWorld {
+        let (face, back) = (-0.6, -0.6 - depth);
+        let (h, w) = (1.3, 0.9);
+        let top = SILL + h;
+        BoxWorld::default()
+            // Пол снаружи и пол комнаты ниже подоконника.
+            .with_box(Vec3::new(-10.0, -1.0, face), Vec3::new(10.0, 0.0, 10.0))
+            .with_box(
+                Vec3::new(-10.0, -1.0, -20.0),
+                Vec3::new(10.0, SILL - drop, back),
+            )
+            // Стена: подоконник, перемычка, боковые стенки проёма.
+            .with_box(Vec3::new(-3.0, 0.0, back), Vec3::new(3.0, SILL, face))
+            .with_box(Vec3::new(-3.0, top, back), Vec3::new(3.0, 5.0, face))
+            .with_box(Vec3::new(-3.0, SILL, back), Vec3::new(-w * 0.5, top, face))
+            .with_box(Vec3::new(w * 0.5, SILL, back), Vec3::new(3.0, top, face))
+    }
+
+    /// Вопрос сессии уровня: в окно с подоконником-нишей глубиной 0,5 м (комната ниже на 0,6–1,5 м)
+    /// забираются в приседе; ниша мельче `ledge.inset` не годится — точка «встать» оказалась бы над
+    /// комнатой.
+    #[test]
+    fn mantle_into_shallow_window_niche() {
+        let f = Fixture::new();
+        for drop in [0.6, 1.5] {
+            let plan = find_mantle(
+                &window_niche(0.5, drop),
+                &f.rules(),
+                &press(FEET, Vec3::NEG_Z),
+            )
+            .unwrap_or_else(|| panic!("ниша 0,5 м, комната ниже на {drop} м"));
+            assert!(plan.ledge.crouch_only, "проём 1,3 м — в приседе");
+            assert!((plan.ledge.top_feet.y - SILL).abs() < 1e-3);
+            // Тело выходит за внутреннюю грань стены, но стоит на подоконнике.
+            assert!(plan.ledge.top_feet.z - f.body.radius < -0.6 - 0.5);
+        }
+        let too_shallow = f.ledge.inset - 0.05;
+        assert!(
+            find_mantle(
+                &window_niche(too_shallow, 0.6),
+                &f.rules(),
+                &press(FEET, Vec3::NEG_Z)
+            )
+            .is_none(),
+            "ниша мельче inset ({}) не работает",
+            f.ledge.inset
+        );
+    }
+
+    #[test]
+    fn blink_into_low_opening_arrives_crouched() {
+        let f = Fixture::new();
+        // Низкий лаз на уровне пола: место только для присевшего тела.
+        let opening = f.rules().opening_body();
+        let roof = opening.height + 0.02;
+        let world = ground().with_box(
+            Vec3::new(-5.0, roof, -9.0),
+            Vec3::new(5.0, roof + 1.0, -5.0),
+        );
+        let plan = plan_blink(
+            &world,
+            &f.rules(),
+            FEET,
+            EYE,
+            aim_at(Vec3::new(0.0, 0.0, -7.0)),
+        )
+        .unwrap();
+        assert_eq!(plan.outcome, BlinkOutcome::Stand);
+        assert!(plan.crouched, "{plan:?}");
+        assert!(plan.feet.z < -5.0, "прибыл в лаз, а не перед ним: {plan:?}");
+        // На открытом месте — стоя.
+        let open = plan_blink(
+            &ground(),
+            &f.rules(),
+            FEET,
+            EYE,
+            aim_at(Vec3::new(0.0, 0.0, -7.0)),
+        )
+        .unwrap();
+        assert!(!open.crouched);
+    }
+
+    /// Р40: рывок не поднимает ступни выше старта больше чем на `max_rise`: на слишком высокую
+    /// крышу — вис на краю.
+    #[test]
+    fn blink_rise_is_limited_and_turns_into_hang() {
+        let f = Fixture::new();
+        assert_eq!(f.blink.max_rise, 5.0);
+        let roof = |height: f32| {
+            ground().with_box(Vec3::new(-5.0, 0.0, -10.0), Vec3::new(5.0, height, -5.0))
+        };
+        let below = plan_blink(
+            &roof(4.5),
+            &f.rules(),
+            FEET,
+            EYE,
+            aim_at(Vec3::new(0.0, 4.0, -5.0)),
+        )
+        .unwrap();
+        assert_eq!(below.outcome, BlinkOutcome::Stand, "{below:?}");
+        assert!((below.feet.y - 4.5).abs() < 1e-3);
+
+        let above = plan_blink(
+            &roof(6.0),
+            &f.rules(),
+            FEET,
+            EYE,
+            aim_at(Vec3::new(0.0, 5.5, -5.0)),
+        )
+        .unwrap();
+        assert_eq!(above.outcome, BlinkOutcome::Hang, "{above:?}");
+        assert!(above.feet.y <= f.blink.max_rise + 1e-3);
+
+        // Встать сверху нельзя и с прицела прямо в крышу.
+        let mut rng = Pcg32::new(3, 5);
+        let world = roof(9.0);
+        for _ in 0..2000 {
+            let aim = Vec3::new(
+                rng.range(-1.0, 1.0),
+                rng.range(-0.2, 1.0),
+                rng.range(-1.0, 0.0),
+            );
+            if let Some(plan) = plan_blink(&world, &f.rules(), FEET, EYE, aim) {
+                assert!(plan.feet.y <= f.blink.max_rise + 1e-3, "{aim:?}: {plan:?}");
+            }
+        }
     }
 }

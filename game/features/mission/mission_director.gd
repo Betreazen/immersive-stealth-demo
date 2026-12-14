@@ -21,6 +21,7 @@ func start(ctx: GameContext, level: Level) -> void:
 		guard.caught_intruder.connect(_on_caught)
 		guard.incapacitated.connect(_on_guard_incapacitated)
 	level.extraction_zone.player_entered.connect(_on_extraction_reached)
+	ctx.player.fell_to_death.connect(_on_fell_to_death)
 	_advance()
 
 
@@ -69,12 +70,22 @@ func _on_extraction_reached() -> void:
 
 
 func _on_caught(_guard: Guard) -> void:
+	_fail(definition.caught_key)
+
+
+## Смертельное падение. По правилу — откат к последнему сохранению; пока сохранений нет, это провал
+## миссии (заново — F9).
+func _on_fell_to_death() -> void:
+	_fail(definition.fall_key)
+
+
+func _fail(message_key: StringName) -> void:
 	if _finished:
 		return
 	_finished = true
 	_level.extraction_zone.set_active(false)
 	_context.player.disable_controls()
-	failed.emit(definition.caught_key)
+	failed.emit(message_key)
 
 
 func _finish_success() -> void:

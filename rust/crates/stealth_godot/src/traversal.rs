@@ -7,7 +7,8 @@ use godot::classes::{
 use godot::prelude::*;
 use stealth_core::glam::Vec3;
 use stealth_core::traversal::{
-    self, BlinkOutcome, BodyShape, Ledge, RayHit, SpatialQuery, TraversalRules,
+    self, BlinkOutcome, BodyShape, Ledge, MantleKind, MantlePlan, MantleQuery, MantleTrigger,
+    RayHit, SpatialQuery, TraversalRules,
 };
 
 use crate::config::GameConfig;
@@ -33,9 +34,12 @@ pub struct BlinkPlanView {
     /// Уступ, если исход — вис; иначе null.
     #[var(no_set)]
     ledge: Option<Gd<LedgeView>>,
+    /// В точке прибытия место только для присевшего тела: прибыть в приседе.
+    #[var(no_set)]
+    crouched: bool,
 }
 
-/// Уступ для GDScript.
+/// Уступ для GDScript и как на него забраться.
 #[derive(GodotClass)]
 #[class(no_init, base = RefCounted)]
 pub struct LedgeView {
@@ -45,15 +49,31 @@ pub struct LedgeView {
     top_feet: Vector3,
     #[var(no_set)]
     wall_normal: Vector3,
+    /// Над краем место только для присевшего тела: забирание кончается в приседе.
+    #[var(no_set)]
+    crouch_only: bool,
+    /// Тип подъёма (`TraversalSolver.MANTLE_*`).
+    #[var(no_set)]
+    kind: i64,
+    /// Длительность подъёма, с (для уступа виса — подъём из виса).
+    #[var(no_set)]
+    duration: f32,
 }
 
 impl LedgeView {
-    fn from_core(l: &Ledge) -> Gd<Self> {
+    fn new(l: &Ledge, kind: MantleKind, duration: f32) -> Gd<Self> {
         Gd::from_object(Self {
             edge: to_vector3(l.edge),
             top_feet: to_vector3(l.top_feet),
             wall_normal: to_vector3(l.wall_normal),
+            crouch_only: l.crouch_only,
+            kind: kind.code(),
+            duration,
         })
+    }
+
+    fn from_plan(p: &MantlePlan) -> Gd<Self> {
+        Self::new(&p.ledge, p.kind, p.duration)
     }
 }
 
@@ -77,6 +97,12 @@ impl TraversalSolver {
     const OUTCOME_HANG: i64 = BlinkOutcome::Hang.code();
     #[constant]
     const OUTCOME_FALL: i64 = BlinkOutcome::Fall.code();
+    #[constant]
+    const MANTLE_LOW: i64 = MantleKind::Low.code();
+    #[constant]
+    const MANTLE_MID: i64 = MantleKind::Mid.code();
+    #[constant]
+    const MANTLE_HIGH: i64 = MantleKind::High.code();
 
     #[func]
     fn create(config: Gd<GameConfig>, geometry_mask: u32, body_mask: u32) -> Gd<Self> {
@@ -109,24 +135,71 @@ impl TraversalSolver {
             marker: to_vector3(plan.marker),
             fall_height: plan.fall_height,
             exit_velocity: to_vector3(plan.exit_velocity),
-            ledge: plan.ledge.as_ref().map(LedgeView::from_core),
+            ledge: plan.ledge.as_ref().map(|l| {
+                // Вис после рывка: подъём на этот уступ — из виса.
+                let duration =
+                    traversal::hang_mantle_duration(&tuning.abilities.mantle, l.crouch_only);
+                LedgeView::new(l, MantleKind::FROM_HANG, duration)
+            }),
+            crouched: plan.crouched,
         }))
     }
 
-    /// Уступ для забирания перед игроком. null, если забраться некуда.
+    /// Уступ для нарочного забирания перед игроком (прыжок у края или удержание прыжка в полёте).
+    /// `fall_speed` — скорость падения, м/с (0 — на земле): быстро падая, ловятся только высокие края.
+    /// null, если забраться некуда.
     #[func]
     fn find_mantle(
         &self,
         world: Gd<Node3D>,
         feet: Vector3,
         facing: Vector3,
+        fall_speed: f32,
         exclude: Array<Rid>,
     ) -> Option<Gd<LedgeView>> {
-        let tuning = self.config.bind().tuning();
-        let space = GodotSpace::new(&world, self.geometry_mask, self.body_mask, exclude)?;
-        let rules = rules(&tuning, false);
-        traversal::find_mantle(&space, &rules, to_vec3(feet), to_vec3(facing))
-            .map(|l| LedgeView::from_core(&l))
+        self.mantle_query(
+            world,
+            exclude,
+            MantleQuery {
+                feet: to_vec3(feet),
+                facing: to_vec3(facing),
+                fall_speed: fall_speed.max(0.0),
+                carrying_body: false,
+                trigger: MantleTrigger::Deliberate,
+            },
+        )
+    }
+
+    /// Перемахивание на бегу: низкий уступ по ходу движения `velocity` (без нажатия). null — нет.
+    #[func]
+    fn find_vault(
+        &self,
+        world: Gd<Node3D>,
+        feet: Vector3,
+        velocity: Vector3,
+        exclude: Array<Rid>,
+    ) -> Option<Gd<LedgeView>> {
+        let flat = Vec3::new(velocity.x, 0.0, velocity.z);
+        // Медленнее порога лучи не нужны: перемахивания всё равно не будет.
+        if !traversal::vault_speed_reached(
+            &self.config.bind().tuning().abilities.mantle,
+            flat.length(),
+        ) {
+            return None;
+        }
+        self.mantle_query(
+            world,
+            exclude,
+            MantleQuery {
+                feet: to_vec3(feet),
+                facing: flat,
+                fall_speed: 0.0,
+                carrying_body: false,
+                trigger: MantleTrigger::Vault {
+                    speed: flat.length(),
+                },
+            },
+        )
     }
 
     /// Помещается ли тело игрока в стойке `crouching` со ступнями в `feet`.
@@ -216,14 +289,26 @@ impl TraversalSolver {
     }
 
     /// Скорость после подъёма на уступ: часть скорости `entry_speed`, с которой игрок шёл к уступу.
+    /// `kind` — тип подъёма (`MANTLE_*`): после низкого скорость сохраняется целиком.
     #[func]
-    fn mantle_exit_velocity(&self, start: Vector3, top_feet: Vector3, entry_speed: f32) -> Vector3 {
+    fn mantle_exit_velocity(
+        &self,
+        start: Vector3,
+        top_feet: Vector3,
+        entry_speed: f32,
+        kind: i64,
+    ) -> Vector3 {
         let tuning = self.config.bind().tuning();
+        let Some(kind) = MantleKind::from_code(kind) else {
+            godot_error!("mantle_exit_velocity: неизвестный тип подъёма {kind}");
+            return Vector3::ZERO;
+        };
         to_vector3(traversal::mantle_exit_velocity(
             to_vec3(start),
             to_vec3(top_feet),
             &tuning.abilities.mantle,
             entry_speed,
+            kind,
         ))
     }
 
@@ -240,6 +325,20 @@ impl TraversalSolver {
     }
 }
 
+impl TraversalSolver {
+    fn mantle_query(
+        &self,
+        world: Gd<Node3D>,
+        exclude: Array<Rid>,
+        query: MantleQuery,
+    ) -> Option<Gd<LedgeView>> {
+        let tuning = self.config.bind().tuning();
+        let space = GodotSpace::new(&world, self.geometry_mask, self.body_mask, exclude)?;
+        let rules = rules(&tuning, false);
+        traversal::find_mantle(&space, &rules, &query).map(|p| LedgeView::from_plan(&p))
+    }
+}
+
 pub(crate) fn rules(tuning: &stealth_core::GameTuning, crouching: bool) -> TraversalRules<'_> {
     let body = &tuning.player.body;
     TraversalRules {
@@ -250,6 +349,7 @@ pub(crate) fn rules(tuning: &stealth_core::GameTuning, crouching: bool) -> Trave
             radius: body.radius,
             height: body.height(crouching),
         },
+        crouch_height: body.crouch_height,
     }
 }
 

@@ -8,6 +8,12 @@ extends CharacterBody3D
 ## Подсказка интерфейса сменилась (ключ локализации; пустой — скрыть). `dimmed` — подсказка-пояснение
 ## без действия (например, почему тихое убийство сейчас невозможно).
 signal prompt_changed(key: StringName, dimmed: bool)
+## Несмертельное падение (с `fall_damage.min_height`): `severity` в (0, 1). Здоровья пока нет (K44) —
+## сигнал ждёт его.
+signal fall_hurt(severity: float)
+## Смертельное падение (с `fall_damage.lethal_height`). Пока это провал миссии; по правилу — откат к
+## последнему сохранению, когда появятся сохранения.
+signal fell_to_death
 
 @onready var camera: FirstPersonCamera = %Head
 @onready var stealth_target: StealthTarget = %Target
@@ -31,7 +37,7 @@ var locked_state: PlayerLockedState
 var camera_tuning: CameraTuningView
 var exposure_tuning: ExposureTuningView
 var blink_tuning: BlinkTuningView
-var mantle_tuning: MantleTuningView
+var locomotion_tuning: LocomotionTuningView
 var takedown_tuning: TakedownTuningView
 
 ## Источник ввода: по умолчанию живой ввод, в тестах и повторах — подменённый.
@@ -90,9 +96,9 @@ func _apply_tuning() -> void:
 	camera_tuning = context.config.camera()
 	exposure_tuning = context.config.exposure()
 	blink_tuning = context.config.blink()
-	mantle_tuning = context.config.mantle()
+	locomotion_tuning = context.config.locomotion()
 	takedown_tuning = context.config.takedown()
-	camera.configure(camera_tuning, self)
+	camera.configure(camera_tuning, self, view_feel)
 	blink.configure(blink_tuning)
 	_shape.radius = _body.radius
 	# Одна правда о том, что такое пол, — для движка и для ядра. Прилипание к полу держит тело на
@@ -166,8 +172,15 @@ func can_stand() -> bool:
 	return context.traversal.body_fits(self, global_position, false, exclusions())
 
 
+## Уступ для нарочного забирания перед взглядом; в падении — с учётом скорости падения.
 func find_mantle() -> LedgeView:
-	return context.traversal.find_mantle(self, global_position, -global_basis.z, exclusions())
+	var fall_speed := 0.0 if is_on_floor() else maxf(0.0, -velocity.y)
+	return context.traversal.find_mantle(self, global_position, -global_basis.z, fall_speed, exclusions())
+
+
+## Перемахивание на бегу: низкий уступ по ходу движения (без нажатия).
+func find_vault() -> LedgeView:
+	return context.traversal.find_vault(self, global_position, velocity, exclusions())
 
 
 func chest_position() -> Vector3:
@@ -223,24 +236,41 @@ func report_ground_step(vertical_snap: float) -> void:
 	_vertical_snap = vertical_snap
 
 
+## Последствия приземления по решению ядра (`PlayerMotor.FALL_*`). Высота падения считается от
+## вершины свободного падения: телепорт, подъём и вис её обнуляют, поэтому рывок вниз — не падение.
+func report_landing(fall_damage: int, severity: float) -> void:
+	if fall_damage == PlayerMotor.FALL_HURT:
+		fall_hurt.emit(severity)
+	elif fall_damage == PlayerMotor.FALL_LETHAL:
+		# Отложенно: обработчик (провал миссии) меняет состояние игрока, а сейчас идёт его кадр.
+		fell_to_death.emit.call_deferred()
+
+
 ## Разовое событие для слоя ощущений камеры (`ViewFeel.EVENT_*`).
 func report_feel_event(event: int, value: float = 0.0) -> void:
 	_feel_event = event
 	_feel_event_value = value
 
 
-func start_mantle(ledge: LedgeView, duration: float) -> void:
+## Подъём на уступ. Тип, длительность и «только в приседе» решило ядро (`ledge.kind`, `ledge.duration`,
+## `ledge.crouch_only`). В низкий проём тело приседает сразу и встаёт потом по обычным правилам.
+func start_mantle(ledge: LedgeView) -> void:
 	var start := global_position
 	var top := ledge.top_feet
 	var entry_speed := motor.wish_speed()
 	var traversal := context.traversal
+	if ledge.crouch_only:
+		motor.enter_crouch()
+		apply_stance(true)
 	var path := func(progress: float) -> Vector3: return traversal.mantle_point(start, top, progress)
-	traverse_state.setup(path, duration, _finish_mantle.bind(start, top, entry_speed), ViewFeel.EVENT_MANTLE)
+	var finish := _finish_mantle.bind(start, top, entry_speed, ledge.kind)
+	traverse_state.setup(path, ledge.duration, finish, ViewFeel.EVENT_MANTLE)
 	change_state(traverse_state)
 
 
+## Подъём из виса: длительность у уступа виса уже «из виса» (`ledge.duration`).
 func start_mantle_from_hang(ledge: LedgeView) -> void:
-	start_mantle(ledge, mantle_tuning.from_hang_duration)
+	start_mantle(ledge)
 
 
 func start_blink(plan: BlinkPlanView) -> void:
@@ -276,6 +306,10 @@ func disable_controls() -> void:
 func _finish_blink(plan: BlinkPlanView) -> void:
 	context.stealth.emit_event(&"blink_arrival", chest_position())
 	report_feel_event(ViewFeel.EVENT_BLINK_ARRIVE)
+	if plan.crouched:
+		# Точка прибытия вмещает только присевшее тело (Р52).
+		motor.enter_crouch()
+		apply_stance(true)
 	if plan.outcome == TraversalSolver.OUTCOME_HANG and plan.ledge != null:
 		hang_state.setup(plan.ledge)
 		change_state(hang_state)
@@ -283,8 +317,8 @@ func _finish_blink(plan: BlinkPlanView) -> void:
 		_land(plan.exit_velocity)
 
 
-func _finish_mantle(start: Vector3, top: Vector3, entry_speed: float) -> void:
-	_land(context.traversal.mantle_exit_velocity(start, top, entry_speed))
+func _finish_mantle(start: Vector3, top: Vector3, entry_speed: float, kind: int) -> void:
+	_land(context.traversal.mantle_exit_velocity(start, top, entry_speed, kind))
 
 
 func _lock_for_takedown() -> void:

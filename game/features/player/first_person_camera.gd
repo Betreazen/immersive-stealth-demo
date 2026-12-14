@@ -20,8 +20,9 @@ extends Node3D
 
 var _camera_tuning: CameraTuningView
 var _body: Node3D
+## Ощущения камеры (Rust): пружина выглядывания живёт в ядре.
+var _feel: ViewFeel
 var _pitch: float = 0.0
-var _lean_amount: float = 0.0
 var _fov_kick_deg: float = 0.0
 var _fov_tween: Tween
 ## Сдвиг рысканья плавным поворотом тела в последнем физическом кадре (мышь сюда не входит).
@@ -46,10 +47,12 @@ class ViewSample:
 		fov = other.fov
 
 
-## `body` — тело игрока: его поворот по горизонтали — это рысканье взгляда.
-func configure(camera_tuning: CameraTuningView, body: Node3D) -> void:
+## `body` — тело игрока: его поворот по горизонтали — это рысканье взгляда. `feel` — ощущения камеры
+## (пружина выглядывания).
+func configure(camera_tuning: CameraTuningView, body: Node3D, feel: ViewFeel) -> void:
 	_camera_tuning = camera_tuning
 	_body = body
+	_feel = feel
 	if _current.fov <= 0.0:
 		_current.fov = _camera_tuning.fov_deg
 		_previous.fov = _camera_tuning.fov_deg
@@ -74,11 +77,11 @@ func update_view(delta: float, lean_input: float, lean_limits: Vector2, feel: Vi
 		return
 	position.y = feel.eye_height()
 
-	var weight := 1.0 - exp(-_camera_tuning.lean_speed * delta)
-	_lean_amount = lerpf(_lean_amount, clampf(lean_input, -1.0, 1.0), weight)
-	var offset := _lean_amount * _camera_tuning.lean_distance
+	# Пружина в ядре: быстрый наклон с лёгким перелётом (`lean_stiffness`, `lean_damping`).
+	var lean_amount := feel.step_lean(lean_input, delta)
+	var offset := lean_amount * _camera_tuning.lean_distance
 	_lean.position.x = clampf(offset, -lean_limits.x, lean_limits.y)
-	_lean.rotation.z = -_lean_amount * deg_to_rad(_camera_tuning.lean_roll_deg)
+	_lean.rotation.z = -lean_amount * deg_to_rad(_camera_tuning.lean_roll_deg)
 
 	_previous.copy_from(_current)
 	_current.local = Vector3(_lean.position.x, position.y, 0.0) + feel.offset() * head_bob_scale
@@ -122,7 +125,8 @@ func kick_fov(degrees: float, duration: float) -> void:
 
 ## Сбрасывает выглядывание (вис, забирание, тихое убийство).
 func reset_lean() -> void:
-	_lean_amount = 0.0
+	if _feel != null:
+		_feel.reset_lean()
 	_lean.position.x = 0.0
 	_lean.rotation.z = 0.0
 

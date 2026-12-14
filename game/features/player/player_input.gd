@@ -7,7 +7,10 @@ extends RefCounted
 
 ## Движение: x — вправо, y — назад (как Input.get_vector).
 var move: Vector2 = Vector2.ZERO
+## Рывок зажат.
 var run: bool = false
+## Медленный шаг зажат (важнее рывка).
+var slow: bool = false
 var crouch: bool = false
 var jump_pressed: bool = false
 var jump_held: bool = false
@@ -25,6 +28,7 @@ static func sample() -> PlayerInput:
 		InputActions.MOVE_LEFT, InputActions.MOVE_RIGHT, InputActions.MOVE_FORWARD, InputActions.MOVE_BACK
 	)
 	input.run = Input.is_action_pressed(InputActions.RUN)
+	input.slow = Input.is_action_pressed(InputActions.SLOW_WALK)
 	input.crouch = Input.is_action_pressed(InputActions.CROUCH)
 	input.jump_pressed = Input.is_action_just_pressed(InputActions.JUMP)
 	input.jump_held = Input.is_action_pressed(InputActions.JUMP)

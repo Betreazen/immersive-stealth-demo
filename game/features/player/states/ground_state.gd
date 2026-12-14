@@ -1,7 +1,8 @@
 class_name PlayerGroundState
 extends PlayerState
-## Обычное передвижение: ходьба, бег, присед, подкат, прыжок, ступени, забирание на уступы.
-## Подкат считает ядро (PlayerMotor): здесь он — обычный шаг модели в стойке приседа.
+## Обычное передвижение: медленный шаг, ход, рывок, присед, подкат, прыжок, ступени, забирание на
+## уступы и перемахивание на бегу. Правила считает ядро (PlayerMotor, TraversalSolver): здесь только
+## исполнение — скорость в тело, подъём на ступень, шумы и последствия приземления.
 
 
 func physics_update(delta: float, input: PlayerInput) -> void:
@@ -13,13 +14,16 @@ func physics_update(delta: float, input: PlayerInput) -> void:
 	var was_on_floor := player.is_on_floor()
 	player.velocity = player.motor.step(
 		player.wish_direction(input.move),
+		-player.global_basis.z,
 		input.run,
+		input.slow,
 		input.crouch,
 		input.jump_pressed,
 		player.velocity,
 		was_on_floor,
 		can_stand,
-		player.get_gravity(),
+		player.global_position.y,
+		player.get_floor_normal() if was_on_floor else Vector3.UP,
 		delta,
 	)
 	var start_y := player.global_position.y
@@ -36,6 +40,8 @@ func physics_update(delta: float, input: PlayerInput) -> void:
 		vertical_snap = (player.global_position.y - start_y) - player.velocity.y * delta
 	player.report_ground_step(vertical_snap)
 	_report_noise()
+	# Последним: смертельное падение меняет состояние игрока (провал миссии).
+	player.report_landing(player.motor.fall_damage(), player.motor.fall_severity())
 
 
 func allows_blink() -> bool:
@@ -75,14 +81,17 @@ func _step_down(delta: float) -> void:
 	player.apply_floor_snap()
 
 
+## Нарочное забирание (прыжок у края, удержание прыжка в полёте) или перемахивание на бегу.
 func _try_mantle(input: PlayerInput) -> bool:
-	var airborne_grab := not player.is_on_floor() and input.jump_held
-	if not (input.jump_pressed or airborne_grab):
-		return false
-	var ledge := player.find_mantle()
+	var on_floor := player.is_on_floor()
+	var ledge: LedgeView = null
+	if input.jump_pressed or (not on_floor and input.jump_held):
+		ledge = player.find_mantle()
+	elif on_floor and not player.motor.is_crouching() and input.move != Vector2.ZERO:
+		ledge = player.find_vault()
 	if ledge == null:
 		return false
-	player.start_mantle(ledge, player.mantle_tuning.duration)
+	player.start_mantle(ledge)
 	return true
 
 

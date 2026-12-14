@@ -8,6 +8,8 @@ const MOVE_LEFT := &"move_left"
 const MOVE_RIGHT := &"move_right"
 const JUMP := &"jump"
 const RUN := &"run"
+## Медленный шаг (зажать): 2 м/с вместо обычного хода 4 м/с.
+const SLOW_WALK := &"slow_walk"
 const CROUCH := &"crouch"
 const LEAN_LEFT := &"lean_left"
 const LEAN_RIGHT := &"lean_right"

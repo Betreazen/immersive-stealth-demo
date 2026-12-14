@@ -89,13 +89,14 @@ pub fn threat_kinds() -> impl Iterator<Item = &'static str> {
     )
 }
 
-/// Радиус шума от приземления по скорости удара о землю. `None`, если приземление бесшумное.
-pub fn landing_radius(tuning: &crate::config::LandingTuning, impact_speed: f32) -> Option<f32> {
-    let excess = impact_speed - tuning.min_impact_speed;
+/// Радиус шума от приземления по высоте падения от вершины полёта, м. `None`, если приземление
+/// бесшумное (обычный прыжок на тот же уровень).
+pub fn landing_radius(tuning: &crate::config::LandingTuning, fall_height: f32) -> Option<f32> {
+    let excess = fall_height - tuning.min_fall_height;
     if excess <= 0.0 {
         return None;
     }
-    let radius = (excess * tuning.radius_per_impact_speed).min(tuning.max_radius);
+    let radius = (excess * tuning.radius_per_meter).min(tuning.max_radius);
     (radius > 0.0).then_some(radius)
 }
 
@@ -105,8 +106,8 @@ mod tests {
     use crate::config::LandingTuning;
 
     const LANDING: LandingTuning = LandingTuning {
-        min_impact_speed: 4.0,
-        radius_per_impact_speed: 2.0,
+        min_fall_height: 4.0,
+        radius_per_meter: 2.0,
         max_radius: 10.0,
     };
 
@@ -116,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn hard_landing_grows_with_speed_and_is_capped() {
+    fn hard_landing_grows_with_height_and_is_capped() {
         assert_eq!(landing_radius(&LANDING, 5.0), Some(2.0));
         assert_eq!(landing_radius(&LANDING, 100.0), Some(10.0));
     }
