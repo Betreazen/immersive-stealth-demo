@@ -366,11 +366,16 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 
 ### Т16. Подслушиваемые разговоры — M, желат.
 
-- **Ядро:** `conversation.rs`: машина состояний (ждёт → реплика i → прервано тревогой); прерванный
-  разговор не возобновляется.
+- **Ядро:** `conversation.rs`: машина состояний (сходятся → ждёт всех → реплика i → прервано
+  тревогой); прерванный разговор не возобновляется.
+- **Поведение (Р56):** точка разговора — обычная точка маршрута или поста у каждого участника;
+  разговор начинается, когда все в пределах 2 м от точки и спокойны; партнёр не пришёл за 15 с —
+  пришедший возвращается к маршруту без подозрения; к месту идут скоростью патруля.
 - **Godot:** `game/features/dialogue/conversation.gd` (два охранника, зона слышимости, субтитры).
-- **TOML:** `guards.toml [conversations] hear_radius, line_gap`.
-- **Тесты:** юнит `alarm_interrupts_conversation`; интеграция `test_conversation_plays_in_range`.
+- **TOML:** `guards.toml [conversations] hear_radius, line_gap, meet_radius, meet_timeout`.
+- **Тесты:** юнит `alarm_interrupts_conversation`, `starts_only_when_all_arrived_and_calm`,
+  `partner_missing_returns_to_route_without_suspicion`; интеграция
+  `test_conversation_plays_in_range`, `test_participant_walks_to_meeting_point`.
 
 ---
 
