@@ -20,7 +20,8 @@ use crate::perception_nodes::StealthSensor;
 // Передвижение игрока
 // ---------------------------------------------------------------------------------------------
 
-/// Модель передвижения игрока. Считает скорость, стойку, шаги и заметность; тело двигает GDScript.
+/// Модель передвижения игрока. Считает скорость, стойку, подкат, шаги и заметность; тело двигает
+/// GDScript.
 #[derive(GodotClass)]
 #[class(no_init, base = RefCounted)]
 pub struct PlayerMotor {
@@ -39,6 +40,8 @@ impl PlayerMotor {
     const GAIT_RUN: i64 = Gait::Run.code();
     #[constant]
     const GAIT_SNEAK: i64 = Gait::Sneak.code();
+    #[constant]
+    const GAIT_SLIDE: i64 = Gait::Slide.code();
 
     #[func]
     fn create(config: Gd<GameConfig>) -> Gd<Self> {
@@ -96,12 +99,18 @@ impl PlayerMotor {
         self.model.crouching()
     }
 
+    /// Идёт подкат (тело в приседе, скорость гаснет).
+    #[func]
+    fn is_sliding(&self) -> bool {
+        self.model.sliding()
+    }
+
     #[func]
     fn jumped(&self) -> bool {
         self.last.is_some_and(|s| s.jumped)
     }
 
-    /// 0 — стоит, 1 — идёт, 2 — бежит, 3 — крадётся.
+    /// 0 — стоит, 1 — идёт, 2 — бежит, 3 — крадётся, 4 — подкат (`GAIT_*`).
     #[func]
     fn gait(&self) -> i64 {
         self.last.map_or(Gait::Idle, |s| s.gait).code()
@@ -135,6 +144,12 @@ impl PlayerMotor {
     #[func]
     fn footstep_radius(&self) -> f32 {
         self.last.and_then(|s| s.footstep_radius).unwrap_or(0.0)
+    }
+
+    /// Радиус шума подката на последнем кадре, 0 — подкат не шумел.
+    #[func]
+    fn slide_noise_radius(&self) -> f32 {
+        self.last.and_then(|s| s.slide_noise_radius).unwrap_or(0.0)
     }
 
     /// Радиус шума приземления на последнем кадре, 0 — не было.

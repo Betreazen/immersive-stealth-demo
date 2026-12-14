@@ -122,7 +122,7 @@ theme_override_colors/font_color = Color(1, 1, 1, 0.75)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 15
-text = "HUD_HELP"
+text = "HUD_HELP_CONTROLS"
 autowrap_mode = 3
 
 [node name="DebugInfo" type="Label" parent="Root"]

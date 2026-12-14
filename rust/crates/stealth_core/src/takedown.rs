@@ -8,6 +8,8 @@
 //! - Нажатие помнится `input_buffer_time`, кандидат держится `grace_time` после потери геометрических
 //!   условий (охранник начал поворот), а смена кандидата требует выигрыша `switch_margin`.
 //! - По нажатию игрок подтягивается в позу на `pose_distance` от жертвы вдоль линии подхода.
+//! - В подкате дальность больше (`slide_engage_distance`): подкат в спину или бок охраннику
+//!   открывает убийство раньше (Dishonored 2). Правило «со спины» и тревога действуют как обычно.
 //!
 //! GDScript передаёт снимки охранников и исполняет результат; правила и состояние — здесь.
 
@@ -44,7 +46,7 @@ pub fn evaluate(
     victim_forward: Vec3,
     victim_state: AwarenessState,
 ) -> Result<(), TakedownBlock> {
-    if !within_reach(tuning, attacker, victim) {
+    if !within_reach(tuning, tuning.engage_distance, attacker, victim) {
         return Err(TakedownBlock::TooFar);
     }
     if !tuning.allowed_states.contains(&victim_state) {
@@ -66,12 +68,25 @@ pub struct TakedownRules<'a> {
     pub skin: f32,
 }
 
-/// Игрок: ступни, грудь (откуда виден охранник) и горизонтальный взгляд камеры.
+/// Игрок: ступни, грудь (откуда виден охранник), горизонтальный взгляд камеры и подкат.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Attacker {
     pub feet: Vec3,
     pub chest: Vec3,
     pub look: Vec3,
+    /// Игрок в подкате: дальность выбора — `slide_engage_distance`.
+    pub sliding: bool,
+}
+
+impl Attacker {
+    /// Горизонтальная дальность выбора жертвы для этого игрока сейчас.
+    fn engage_distance(&self, t: &TakedownTuning) -> f32 {
+        if self.sliding {
+            t.slide_engage_distance
+        } else {
+            t.engage_distance
+        }
+    }
 }
 
 /// Снимок охранника. `id` устойчив между кадрами (в Godot — id экземпляра).
@@ -313,7 +328,9 @@ fn assess(
         _ => 0.0,
     };
     let distance = flat(victim.feet - attacker.feet).length();
-    let in_reach = within_reach(t, attacker.feet, victim.feet) && aim_angle <= t.aim_half_angle_deg;
+    let engage_distance = attacker.engage_distance(t);
+    let in_reach = within_reach(t, engage_distance, attacker.feet, victim.feet)
+        && aim_angle <= t.aim_half_angle_deg;
     if !in_reach && !force {
         return None;
     }
@@ -327,7 +344,7 @@ fn assess(
         behind: is_behind(t, attacker.feet, victim.feet, victim.forward),
         pose,
         score: t.aim_score_weight * aim_angle / t.aim_half_angle_deg
-            + t.distance_score_weight * distance / t.engage_distance,
+            + t.distance_score_weight * distance / engage_distance,
     })
 }
 
@@ -369,8 +386,8 @@ fn hint_for(assessments: &[Option<Assessment>], chosen: Option<usize>) -> Takedo
         })
 }
 
-fn within_reach(t: &TakedownTuning, attacker: Vec3, victim: Vec3) -> bool {
-    flat(attacker - victim).length() <= t.engage_distance
+fn within_reach(t: &TakedownTuning, engage_distance: f32, attacker: Vec3, victim: Vec3) -> bool {
+    flat(attacker - victim).length() <= engage_distance
         && (attacker.y - victim.y).abs() <= t.max_height_delta
 }
 
@@ -434,6 +451,7 @@ mod tests {
             feet: Vec3::ZERO,
             chest: CHEST,
             look: Vec3::NEG_Z,
+            sliding: false,
         }
     }
 
@@ -659,6 +677,37 @@ mod tests {
             half > 0.75,
             "к середине времени пройдено больше половины пути"
         );
+    }
+
+    #[test]
+    fn slide_extends_engage_distance() {
+        let f = Fixture::new();
+        let t = &f.tuning;
+        let distance = (t.engage_distance + t.slide_engage_distance) * 0.5;
+        let victims = [back_turned(1, distance)];
+        let (_, standing) = select(&ground(), &f.rules(), &attacker(), &victims);
+        assert_eq!(
+            standing,
+            TakedownHint::None,
+            "шагом на {distance} м — далеко"
+        );
+        let sliding = Attacker {
+            sliding: true,
+            ..attacker()
+        };
+        let (_, hint) = select(&ground(), &f.rules(), &sliding, &victims);
+        assert_eq!(
+            hint,
+            TakedownHint::Ready(0),
+            "в подкате на {distance} м — можно"
+        );
+        let too_far = [back_turned(1, t.slide_engage_distance + 0.1)];
+        let (_, hint) = select(&ground(), &f.rules(), &sliding, &too_far);
+        assert_eq!(hint, TakedownHint::None);
+        // Подкат не отменяет правило «со спины»: лицом к лицу убийства нет.
+        let facing = [guard(1, Vec3::new(0.0, 0.0, -distance), Vec3::Z, Unaware)];
+        let (_, hint) = select(&ground(), &f.rules(), &sliding, &facing);
+        assert_eq!(hint, TakedownHint::Blocked(0, TakedownBlock::NotBehind));
     }
 
     #[test]

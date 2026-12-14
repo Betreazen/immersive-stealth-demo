@@ -10,7 +10,7 @@ use godot::classes::{FileAccess, IRefCounted, RefCounted};
 use godot::prelude::*;
 use stealth_core::config::{
     BehaviourProfile, BlinkTuning, BodyTuning, CameraTuning, ExposureTuning, LedgeTuning,
-    MantleTuning, StepTuning, TakedownTuning, VisionTuning,
+    MantleTuning, SlideTuning, StepTuning, TakedownTuning, VisionTuning,
 };
 use stealth_core::{ConfigError, GameTuning};
 
@@ -72,6 +72,11 @@ impl GameConfig {
     #[func]
     fn camera(&self) -> Gd<CameraTuningView> {
         CameraTuningView::from_core(&self.tuning.player.camera)
+    }
+
+    #[func]
+    fn slide(&self) -> Gd<SlideTuningView> {
+        SlideTuningView::from_core(&self.tuning.player.slide)
     }
 
     #[func]
@@ -197,9 +202,17 @@ tuning_view! {
 tuning_view! {
     /// Заметность игрока (`player.toml` → `[exposure]`).
     ExposureTuningView from ExposureTuning {
-        standing: f32, crouching: f32, running_bonus: f32, hanging: f32,
+        standing: f32, crouching: f32, running_bonus: f32, sliding: f32, hanging: f32,
         traversing: f32,
         locked: f32,
+    }
+}
+
+tuning_view! {
+    /// Подкат (`player.toml` → `[slide]`).
+    SlideTuningView from SlideTuning {
+        min_entry_speed: f32, boost: f32, max_entry_speed: f32, deceleration: f32,
+        exit_speed: f32, max_duration: f32, steer_rate_deg: f32, cooldown: f32,
     }
 }
 
@@ -221,7 +234,8 @@ tuning_view! {
 tuning_view! {
     /// Тихое убийство (`abilities.toml` → `[takedown]`).
     TakedownTuningView from TakedownTuning {
-        engage_distance: f32, pose_distance: f32, snap_time: f32, duration: f32,
+        engage_distance: f32, slide_engage_distance: f32, pose_distance: f32, snap_time: f32,
+        duration: f32,
     }
 }
 

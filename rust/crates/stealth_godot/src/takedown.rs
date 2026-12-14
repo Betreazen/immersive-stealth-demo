@@ -60,7 +60,8 @@ impl TakedownSolver {
 
     /// Шаг выбора жертвы. Массивы `victims_*` одной длины: снимки живых охранников этого кадра.
     /// `victims_id` — устойчивые идентификаторы (id экземпляра), `victims_state` — коды
-    /// `StealthSensor.STATE_*`. `pressed` — нажатие на этом кадре. Вызывать в физическом кадре.
+    /// `StealthSensor.STATE_*`. `pressed` — нажатие на этом кадре, `sliding` — игрок в подкате
+    /// (дальность выбора больше). Вызывать в физическом кадре.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn step(
@@ -75,6 +76,7 @@ impl TakedownSolver {
         victims_forward: PackedVector3Array,
         victims_state: PackedInt32Array,
         pressed: bool,
+        sliding: bool,
         delta: f64,
         exclude: Array<Rid>,
     ) {
@@ -106,6 +108,7 @@ impl TakedownSolver {
             feet: to_vec3(attacker_feet),
             chest: to_vec3(attacker_chest),
             look: to_vec3(look),
+            sliding,
         };
         let (hint, plan) =
             self.assist

@@ -167,6 +167,7 @@ fn parse<T: for<'de> Deserialize<'de>>(domain: &str, text: &str) -> ConfigResult
 pub struct PlayerTuning {
     pub body: BodyTuning,
     pub locomotion: LocomotionTuning,
+    pub slide: SlideTuning,
     pub steps: StepTuning,
     pub camera: CameraTuning,
     pub view: ViewTuning,
@@ -227,6 +228,28 @@ pub struct LocomotionTuning {
     pub landing_brake_min_impact: f32,
     /// Доля горизонтальной скорости, теряемая при жёстком приземлении.
     pub landing_brake: f32,
+}
+
+/// Подкат (`player.toml` → `[slide]`): присед на бегу. Скорости горизонтальные, м/с.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SlideTuning {
+    /// Подкат начинается, только если скорость не ниже этой.
+    pub min_entry_speed: f32,
+    /// Прибавка скорости в начале подката с земли (при приземлении в подкат прибавки нет).
+    pub boost: f32,
+    /// Прибавка не поднимает скорость выше этой.
+    pub max_entry_speed: f32,
+    /// Равномерное торможение в подкате, м/с².
+    pub deceleration: f32,
+    /// Медленнее этого подкат кончается.
+    pub exit_speed: f32,
+    /// Подкат не длиннее этого, с.
+    pub max_duration: f32,
+    /// Насколько быстро можно довернуть направление подката, °/с.
+    pub steer_rate_deg: f32,
+    /// После конца подката новый не начнётся раньше, с.
+    pub cooldown: f32,
 }
 
 /// Автоподъём на ступени и бордюры.
@@ -293,6 +316,14 @@ pub struct ViewTuning {
     pub fov_rate: f32,
     pub strafe_roll_deg: f32,
     pub tilt_rate: f32,
+    /// В подкате глаза ниже глаз в приседе на столько, м.
+    pub slide_eye_drop: f32,
+    /// Крен камеры в подкате, градусы.
+    pub slide_roll_deg: f32,
+    /// Прибавка поля зрения в подкате, градусы.
+    pub slide_fov_add_deg: f32,
+    /// Скорость входа камеры в позу подката и выхода из неё, 1/с.
+    pub slide_blend_rate: f32,
 }
 
 /// Насколько игрока легко заметить в разных состояниях (множитель к скорости набора подозрения).
@@ -303,6 +334,8 @@ pub struct ExposureTuning {
     pub crouching: f32,
     /// Добавка к заметности на бегу.
     pub running_bonus: f32,
+    /// Заметность в подкате (без добавки бега).
+    pub sliding: f32,
     /// Множитель заметности, пока игрок висит на уступе.
     pub hanging: f32,
     /// Во время рывка телепорта и подъёма на уступ.
@@ -421,6 +454,7 @@ pub enum TargetKind {
 pub struct NoiseTuning {
     pub propagation: PropagationTuning,
     pub footsteps: FootstepTuning,
+    pub slide: SlideNoiseTuning,
     pub landing: LandingTuning,
     /// Радиусы дискретных событий: тихое убийство, прибытие телепорта, крик тревоги, …
     pub events: BTreeMap<String, f32>,
@@ -446,6 +480,15 @@ pub struct FootstepTuning {
     pub walk_radius: f32,
     pub run_radius: f32,
     pub crouch_radius: f32,
+}
+
+/// Шум подката: первый — в момент начала, дальше — через каждые `interval` метров.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SlideNoiseTuning {
+    pub radius: f32,
+    /// Путь между шумами подката, м.
+    pub interval: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -591,6 +634,8 @@ pub struct MantleTuning {
 pub struct TakedownTuning {
     /// Горизонтальная дальность выбора жертвы и подсказки, м.
     pub engage_distance: f32,
+    /// Та же дальность, пока игрок в подкате: подкат в спину охраннику открывает убийство раньше.
+    pub slide_engage_distance: f32,
     /// Допустимая разница высот ступней игрока и жертвы, м.
     pub max_height_delta: f32,
     /// Полуугол сектора за спиной жертвы, из которого возможно тихое убийство.
@@ -765,6 +810,11 @@ impl PlayerTuning {
             ("crouch_height", b.crouch_height),
         );
         sb.positive("stance_transition_time", b.stance_transition_time);
+        // Глаза в подкате опускаются ниже глаз в приседе, но не до пола.
+        s.scope("view").less(
+            ("slide_eye_drop", self.view.slide_eye_drop),
+            ("body.crouch_eye_height", b.crouch_eye_height),
+        );
 
         let l = &self.locomotion;
         let mut sl = s.scope("locomotion");
@@ -788,6 +838,8 @@ impl PlayerTuning {
         sl.non_negative("jump_buffer_time", l.jump_buffer_time);
         sl.non_negative("landing_brake_min_impact", l.landing_brake_min_impact);
         sl.open_unit("landing_brake", l.landing_brake);
+
+        self.slide.validate(&mut s.scope("slide"), l);
 
         let st = &self.steps;
         let mut ss = s.scope("steps");
@@ -816,9 +868,40 @@ impl PlayerTuning {
         se.non_negative("standing", e.standing);
         se.non_negative("crouching", e.crouching);
         se.non_negative("running_bonus", e.running_bonus);
+        se.non_negative("sliding", e.sliding);
         se.non_negative("hanging", e.hanging);
         se.non_negative("traversing", e.traversing);
         se.non_negative("locked", e.locked);
+    }
+}
+
+impl SlideTuning {
+    fn validate(&self, s: &mut Scope<'_>, l: &LocomotionTuning) {
+        s.positive("min_entry_speed", self.min_entry_speed);
+        s.non_negative("boost", self.boost);
+        s.positive("deceleration", self.deceleration);
+        s.positive("exit_speed", self.exit_speed);
+        s.positive("max_duration", self.max_duration);
+        s.non_negative("steer_rate_deg", self.steer_rate_deg);
+        s.non_negative("cooldown", self.cooldown);
+        // Подкат начинается на бегу: порог не выше скорости бега, иначе бегом его не начать.
+        s.ordered(
+            ("min_entry_speed", self.min_entry_speed),
+            ("locomotion.run_speed", l.run_speed),
+        );
+        s.ordered(
+            ("min_entry_speed", self.min_entry_speed),
+            ("max_entry_speed", self.max_entry_speed),
+        );
+        // Подкат кончается медленнее, чем начинается, но не медленнее приседа: иначе он «ползёт».
+        s.less(
+            ("exit_speed", self.exit_speed),
+            ("min_entry_speed", self.min_entry_speed),
+        );
+        s.ordered(
+            ("locomotion.crouch_speed", l.crouch_speed),
+            ("exit_speed", self.exit_speed),
+        );
     }
 }
 
@@ -848,6 +931,9 @@ impl Validate for ViewTuning {
             ("step_smoothing_min", self.step_smoothing_min),
             ("run_fov_add_deg", self.run_fov_add_deg),
             ("strafe_roll_deg", self.strafe_roll_deg),
+            ("slide_eye_drop", self.slide_eye_drop),
+            ("slide_roll_deg", self.slide_roll_deg),
+            ("slide_fov_add_deg", self.slide_fov_add_deg),
         ] {
             s.non_negative(field, value);
         }
@@ -858,6 +944,7 @@ impl Validate for ViewTuning {
             ("step_smoothing_rate", self.step_smoothing_rate),
             ("fov_rate", self.fov_rate),
             ("tilt_rate", self.tilt_rate),
+            ("slide_blend_rate", self.slide_blend_rate),
         ] {
             s.positive(field, value);
         }
@@ -958,6 +1045,10 @@ impl NoiseTuning {
         sf.non_negative("walk_radius", f.walk_radius);
         sf.non_negative("run_radius", f.run_radius);
         sf.non_negative("crouch_radius", f.crouch_radius);
+        let sd = &self.slide;
+        let mut ssd = s.scope("slide");
+        ssd.non_negative("radius", sd.radius);
+        ssd.positive("interval", sd.interval);
         let l = &self.landing;
         let mut sl = s.scope("landing");
         sl.non_negative("min_impact_speed", l.min_impact_speed);
@@ -1077,6 +1168,10 @@ impl AbilityTuning {
         let t = &self.takedown;
         let mut st = s.scope("takedown");
         st.positive("engage_distance", t.engage_distance);
+        st.ordered(
+            ("engage_distance", t.engage_distance),
+            ("slide_engage_distance", t.slide_engage_distance),
+        );
         st.non_negative("max_height_delta", t.max_height_delta);
         st.angle("behind_half_angle_deg", t.behind_half_angle_deg, 180.0);
         st.angle("aim_half_angle_deg", t.aim_half_angle_deg, 90.0);
@@ -1318,6 +1413,44 @@ mod tests {
             "hear_turn_delay = 2.0 ",
             "reaction_delay",
         );
+    }
+
+    #[test]
+    fn slide_rules_are_validated() {
+        // Выход из подката быстрее входа: подкат кончился бы сразу.
+        assert_rejected(
+            "player",
+            "exit_speed = 3.0",
+            "exit_speed = 6.0",
+            "exit_speed",
+        );
+        // Порог входа выше бега: бегом подкат не начать.
+        assert_rejected(
+            "player",
+            "min_entry_speed = 5.2",
+            "min_entry_speed = 7.0",
+            "min_entry_speed",
+        );
+        // Выход медленнее приседа: подкат «ползёт».
+        assert_rejected(
+            "player",
+            "exit_speed = 3.0",
+            "exit_speed = 2.0",
+            "exit_speed",
+        );
+        assert_rejected(
+            "player",
+            "slide_eye_drop = 0.12",
+            "slide_eye_drop = 1.0",
+            "slide_eye_drop",
+        );
+        assert_rejected(
+            "abilities",
+            "slide_engage_distance = 3.2",
+            "slide_engage_distance = 2.0",
+            "slide_engage_distance",
+        );
+        assert_rejected("noise", "interval = 1.5", "interval = 0.0", "interval");
     }
 
     #[test]

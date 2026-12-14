@@ -1,6 +1,7 @@
 class_name PlayerGroundState
 extends PlayerState
-## Обычное передвижение: ходьба, бег, присед, прыжок, ступени, забирание на уступы.
+## Обычное передвижение: ходьба, бег, присед, подкат, прыжок, ступени, забирание на уступы.
+## Подкат считает ядро (PlayerMotor): здесь он — обычный шаг модели в стойке приседа.
 
 
 func physics_update(delta: float, input: PlayerInput) -> void:
@@ -89,6 +90,9 @@ func _report_noise() -> void:
 	var footstep := player.motor.footstep_radius()
 	if footstep > 0.0:
 		player.emit_noise(footstep, &"footstep")
+	var slide := player.motor.slide_noise_radius()
+	if slide > 0.0:
+		player.emit_noise(slide, &"slide")
 	var landing := player.motor.landing_radius()
 	if landing > 0.0:
 		player.emit_noise(landing, &"landing")

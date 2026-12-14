@@ -1,7 +1,8 @@
 class_name TakedownAbility
 extends Node
 ## Тихое убийство. Выбор жертвы, буфер нажатия, грейс и гистерезис — в ядре (TakedownSolver на Rust);
-## здесь — снимки живых охранников и исполнение плана.
+## здесь — снимки живых охранников и исполнение плана. В подкате дальность выбора больше
+## (`slide_engage_distance`): подкат в спину охраннику открывает убийство раньше.
 
 ## Текущая подходящая жертва или null.
 var candidate: Guard = null
@@ -37,6 +38,7 @@ func physics_update(input: PlayerInput, delta: float) -> void:
 		_forwards,
 		_states,
 		input.interact_pressed,
+		_player.motor.is_sliding(),
 		delta,
 		_player.exclusions(),
 	)

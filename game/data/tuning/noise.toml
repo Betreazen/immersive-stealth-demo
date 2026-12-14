@@ -12,6 +12,11 @@ walk_radius = 3.0
 run_radius = 9.0
 crouch_radius = 0.0           # присед бесшумен
 
+[slide]
+# Скрежет подката: первый шум в момент начала, дальше — через каждые interval метров.
+radius = 6.0                  # громче ходьбы (3), тише бега (9)
+interval = 1.5
+
 [landing]
 min_impact_speed = 6.5        # обычный прыжок не шумит, прыжок с высоты — шумит
 radius_per_impact_speed = 1.5
@@ -29,6 +34,7 @@ shout = 28.0                  # крик тревоги охранника
 # поднять поиск.
 footstep = "minor"
 landing = "minor"
+slide = "minor"
 blink_arrival = "minor"
 takedown = "major"
 body_fall = "major"

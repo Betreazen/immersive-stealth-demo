@@ -77,7 +77,7 @@ impl NoiseEvent {
 }
 
 /// Шумы тела игрока (`StealthDirector.emit_noise`): у каждого должен быть класс угрозы.
-pub const BODY_NOISE_KINDS: [&str; 2] = ["footstep", "landing"];
+pub const BODY_NOISE_KINDS: [&str; 3] = ["footstep", "landing", "slide"];
 
 /// Все виды подозрительных шумов, которым `noise.toml` → `[threat]` обязан задать класс угрозы.
 pub fn threat_kinds() -> impl Iterator<Item = &'static str> {

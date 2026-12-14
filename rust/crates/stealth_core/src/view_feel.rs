@@ -1,5 +1,5 @@
 //! Ощущения камеры от первого лица: покачивание головы, проседание при приземлении, поле зрения,
-//! крен и плавная высота глаз.
+//! крен, плавная высота глаз и поза подката (глаза ниже, лёгкий крен, шире обзор).
 //!
 //! Модель отвечает на вопрос «как сместить камеру относительно глаз», без Godot. Работает с шагом
 //! физического кадра, а камера в Godot интерполирует две последние позы. На правила игры (прицел,
@@ -139,6 +139,9 @@ impl BobAmplitude {
     fn of(view: &ViewTuning, gait: Gait) -> Option<Self> {
         let (vertical, lateral, roll_deg) = match gait {
             Gait::Idle => return None,
+            // Подкат скользит, а не шагает: амплитуда гаснет до нуля тем же двухступенчатым
+            // сглаживанием, что и при смене походки, поэтому вход в подкат без рывка камеры.
+            Gait::Slide => return Some(Self::default()),
             Gait::Walk => (
                 view.walk_bob_vertical,
                 view.walk_bob_lateral,
@@ -188,6 +191,8 @@ pub struct ViewFeel {
     strafe_roll: f32,
     /// Положение между стойками: 0 — стоя, 1 — присев.
     stance: f32,
+    /// Вес позы подката: 0 — нет, 1 — полностью в подкате.
+    slide: f32,
 }
 
 impl ViewFeel {
@@ -219,6 +224,8 @@ impl ViewFeel {
         self.update_fov(player, input, dt);
         self.update_strafe_roll(player, input, dt);
         self.update_stance(player, input.crouching, dt);
+        self.update_slide(view, input.gait == Gait::Slide, dt);
+        let slide = smoothstep(self.slide);
 
         let nod = match input.event {
             Some(ViewEvent::MantleNod { progress }) => {
@@ -234,9 +241,9 @@ impl ViewFeel {
                 0.0,
             ),
             pitch: self.dip_pitch.x + nod,
-            roll: bob_roll + self.strafe_roll,
-            fov_add: self.fov_add,
-            eye_height: self.eye_height(player),
+            roll: bob_roll + self.strafe_roll + view.slide_roll_deg.to_radians() * slide,
+            fov_add: self.fov_add + view.slide_fov_add_deg * slide,
+            eye_height: self.eye_height(player) - view.slide_eye_drop * slide,
         }
     }
 
@@ -343,11 +350,19 @@ impl ViewFeel {
         };
     }
 
+    /// Поза подката набирается и уходит экспонентой: без излома при входе и выходе.
+    fn update_slide(&mut self, view: &ViewTuning, sliding: bool, dt: f32) {
+        let target = if sliding { 1.0 } else { 0.0 };
+        self.slide = lerp(self.slide, target, blend_weight(view.slide_blend_rate, dt));
+    }
+
     fn eye_height(&self, player: &PlayerTuning) -> f32 {
         let b = &player.body;
-        let s = self.stance;
-        let eased = s * s * (3.0 - 2.0 * s);
-        lerp(b.stand_eye_height, b.crouch_eye_height, eased)
+        lerp(
+            b.stand_eye_height,
+            b.crouch_eye_height,
+            smoothstep(self.stance),
+        )
     }
 }
 
@@ -356,6 +371,8 @@ fn gait_speed(player: &PlayerTuning, gait: Gait) -> Option<f32> {
     match gait {
         Gait::Idle => None,
         Gait::Walk => Some(l.walk_speed),
+        // Вес покачивания в подкате — как на бегу; сама амплитуда подката нулевая.
+        Gait::Slide => Some(l.run_speed),
         Gait::Run => Some(l.run_speed),
         Gait::Sneak => Some(l.crouch_speed),
     }
@@ -368,6 +385,11 @@ fn blend_weight(rate: f32, dt: f32) -> f32 {
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
+}
+
+/// Плавный переход 0 → 1 с нулевой скоростью на краях.
+fn smoothstep(s: f32) -> f32 {
+    s * s * (3.0 - 2.0 * s)
 }
 
 #[cfg(test)]
@@ -688,6 +710,48 @@ mod tests {
         );
         let (_, settled) = settle(crouch, 1.0);
         assert!((settled.eye_height - b.crouch_eye_height).abs() < 1e-5);
+    }
+
+    #[test]
+    fn slide_lowers_eyes_tilts_and_widens_view_then_recovers() {
+        let t = tuning();
+        let (b, v) = (&t.player.body, &t.player.view);
+        let slide_speed = t.player.locomotion.run_speed;
+        let sliding = ViewFeelInput {
+            gait: Gait::Slide,
+            crouching: true,
+            horizontal_speed: slide_speed,
+            ..ViewFeelInput::default()
+        };
+        let crouched = ViewFeelInput {
+            gait: Gait::Sneak,
+            crouching: true,
+            horizontal_speed: slide_speed,
+            ..ViewFeelInput::default()
+        };
+        let (_, crouch_pose) = settle(crouched, 2.0);
+        let (mut feel, slide_pose) = settle(sliding, 2.0);
+        assert!(
+            (slide_pose.eye_height - (b.crouch_eye_height - v.slide_eye_drop)).abs() < 1e-4,
+            "глаза в подкате {}",
+            slide_pose.eye_height
+        );
+        assert!((slide_pose.roll - v.slide_roll_deg.to_radians()).abs() < 1e-4);
+        assert!((slide_pose.fov_add - crouch_pose.fov_add - v.slide_fov_add_deg).abs() < 0.05);
+        assert!(
+            slide_pose.offset.x.abs() < 1e-4,
+            "в подкате нет покачивания"
+        );
+
+        // Выход из подката плавный: за кадр глаза поднимаются меньше, чем на 1/4 перепада.
+        let first = feel.step(&t.player, &t.abilities.mantle, &crouched, DT);
+        assert!(first.eye_height - slide_pose.eye_height < v.slide_eye_drop * 0.25);
+        let mut pose = first;
+        for _ in 0..(1.0 / DT) as usize {
+            pose = feel.step(&t.player, &t.abilities.mantle, &crouched, DT);
+        }
+        assert!((pose.eye_height - b.crouch_eye_height).abs() < 1e-3);
+        assert!(pose.roll.abs() < 1e-3);
     }
 
     #[test]

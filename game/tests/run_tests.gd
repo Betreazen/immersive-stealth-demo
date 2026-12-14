@@ -13,6 +13,11 @@ const STAIR_COUNT := 6
 const STAIR_RISE := 0.25
 const STAIR_DEPTH := 0.3
 const CURB_HEIGHT := 0.3
+## Подкат: отдельная площадка и низкий потолок (стоя 1,8 м не пройти, в приседе 1,1 м — можно).
+const SLIDE_RIG_ORIGIN := Vector3(224.0, 0.0, 0.0)
+const LOW_CEILING_HEIGHT := 1.4
+## Разгон бегом перед подкатом: 1 с — скорость бега установилась.
+const RUN_UP_FRAMES := 60
 ## Подход к охраннику сзади-сбоку: в секторе «со спины», мимо стены за его спиной.
 const BEHIND_SIDE_DEG := 40.0
 
@@ -44,6 +49,7 @@ func _run_all() -> void:
 		test_blink_into_sky_does_not_launch,
 		test_takedown_is_forgiving_with_buffered_press,
 		test_takedown_blocked_through_fence,
+		test_slide_outruns_sneak_and_stays_under_low_ceiling,
 	]
 	for test in tests:
 		_test_name = test.get_method()
@@ -308,6 +314,67 @@ func test_takedown_blocked_through_fence() -> bool:
 	return true
 
 
+## Бег → присед: подкат уходит дальше, чем присед за то же время; под низким потолком игрок
+## не встаёт, даже отпустив присед.
+func test_slide_outruns_sneak_and_stays_under_low_ceiling() -> bool:
+	var main := await _boot()
+	var player := main.context.player
+	var origin := SLIDE_RIG_ORIGIN
+	_add_block(main, origin + Vector3(0.0, -1.0, -10.0), Vector3(10.0, 1.0, 40.0))
+	var tunnel_start := origin.z - 14.0
+	_add_block(main, origin + Vector3(0.0, LOW_CEILING_HEIGHT, tunnel_start - 4.0), Vector3(3.0, 0.3, 8.0))
+	var start := origin + Vector3(0.0, 0.0, 8.0)
+
+	# Подкат на открытом месте: разгон бегом, затем присед.
+	await _settle_at(main, start)
+	_drive(main, _run_input.bind(false))
+	await _frames(RUN_UP_FRAMES)
+	_drive(main, _run_input.bind(true))
+	await physics_frame
+	_check(player.motor.is_sliding(), "присед на бегу начинает подкат")
+	var slide_from := player.global_position
+	var slide_frames := 1
+	while player.motor.is_sliding() and slide_frames < 120:
+		await physics_frame
+		slide_frames += 1
+	_check(not player.motor.is_sliding(), "подкат кончается сам: %d кадров" % slide_frames)
+	var slide_distance := _flat_distance(slide_from, player.global_position)
+
+	# Присед с места столько же времени.
+	await _settle_at(main, start)
+	_drive(main, func(input: PlayerInput) -> void:
+		input.move = Vector2(0.0, -1.0)
+		input.crouch = true
+	)
+	var sneak_from := player.global_position
+	await _frames(slide_frames)
+	var sneak_distance := _flat_distance(sneak_from, player.global_position)
+	_check(
+		slide_distance > sneak_distance * 1.5,
+		"подкат %.2f м против приседа %.2f м за %d кадров" % [slide_distance, sneak_distance, slide_frames]
+	)
+
+	# Подкат под низкий потолок, внутри присед отпущен. Разбег — 6 м до точки, где жмём присед.
+	await _settle_at(main, Vector3(origin.x, 0.0, tunnel_start + 8.0))
+	_drive(main, _run_input.bind(false))
+	var near_tunnel := await _wait_for(func() -> bool: return player.global_position.z <= tunnel_start + 2.0, 120)
+	_check(near_tunnel, "добежал до низкого потолка")
+	_drive(main, _run_input.bind(true))
+	var inside := await _wait_for(func() -> bool: return player.global_position.z <= tunnel_start - 1.0, 60)
+	_check(inside, "въехал подкатом под низкий потолок")
+	_drive(main, _run_input.bind(false))
+	var stood_up := 0
+	for i in 60:
+		await physics_frame
+		if player.global_position.z < tunnel_start - 0.5 and not player.motor.is_crouching():
+			stood_up += 1
+	_drive(main, Callable())
+	_check(stood_up == 0, "под потолком не встаёт: %d кадров стоя" % stood_up)
+	_check(not player.motor.is_sliding(), "отпущенный присед кончает подкат")
+	_check(absf(player.global_position.y) < 0.05, "тело на полу, а не в потолке: %.2f" % player.global_position.y)
+	return true
+
+
 func test_full_mission_by_takedown_and_extraction() -> bool:
 	var main := await _boot()
 	var mission: MissionDirector = main.get_node("%Mission")
@@ -409,6 +476,25 @@ func _stand_behind(main: Main, guard: Guard, distance: float, side_deg: float = 
 	var player := main.context.player
 	player.place_at(guard.global_position + back * distance)
 	player.rotation.y = atan2(back.x, back.z)
+
+
+## Ставит игрока в `feet` лицом к −Z и даёт телу постоять без ввода.
+func _settle_at(main: Main, feet: Vector3) -> void:
+	_drive(main, Callable())
+	main.context.player.place_at(feet)
+	main.context.player.rotation.y = 0.0
+	await _frames(3)
+
+
+## Бег вперёд; `crouch` — с зажатым приседом (на бегу это подкат).
+func _run_input(input: PlayerInput, crouch: bool) -> void:
+	input.move = Vector2(0.0, -1.0)
+	input.run = true
+	input.crouch = crouch
+
+
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 func _takedown_tuning(main: Main) -> TakedownTuningView:
