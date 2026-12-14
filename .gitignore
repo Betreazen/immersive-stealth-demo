@@ -3,7 +3,11 @@ game/.godot/
 game/bin/
 
 # Локальные данные Claude Code (в том числе изолированные рабочие копии агентов)
-.claude/
+.claude/worktrees/
+.claude/settings.local.json
 
 # Кандидаты в ассеты до отбора: вне проекта Godot, в git не попадают
 assets_staging/
+
+# Окружение Python для скилла звуковых эффектов
+tools/.venv-sfx/
