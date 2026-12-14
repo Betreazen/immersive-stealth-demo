@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://materials/shaders/harbor_water.gdshader" id="1_3dgfc"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_fwa77"]
+frequency = 0.02
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_7f53m"]
+noise = SubResource("FastNoiseLite_fwa77")
+seamless = true
+as_normal_map = true
+bump_strength = 6.0
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_3dgfc")
+shader_parameter/water_color = Color(0.015, 0.03, 0.035, 1)
+shader_parameter/ripple_normal = SubResource("NoiseTexture2D_7f53m")
+shader_parameter/ripple_size = 9.0
+shader_parameter/ripple_drift = Vector2(0.015, 0.006)
+shader_parameter/ripple_strength = 0.35
+shader_parameter/water_roughness = 0.06

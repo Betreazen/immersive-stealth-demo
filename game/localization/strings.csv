@@ -8,3 +8,5 @@ HUD_MISSION_FAILED_CAUGHT,You were caught,Вас схватили
 HUD_RESTART_HINT,Press F9 to restart,"Нажмите F9, чтобы начать заново"
 HUD_FATAL_CONFIG,Game settings failed to load. See the log.,Не удалось загрузить настройки игры. Подробности в журнале.
 HUD_HELP,"WASD move · Shift run · Ctrl/C crouch (silent) · Space jump / climb · Hold RMB aim blink, release to blink · F takedown · Q/E lean · F3 debug · F5 reload tuning · F9 restart · Esc free mouse","WASD — движение · Shift — бег · Ctrl/C — присед (бесшумно) · Пробел — прыжок / забраться · Зажать ПКМ — прицел телепорта, отпустить — рывок · F — тихое убийство · Q/E — выглянуть · F3 — отладка · F5 — перечитать настройки · F9 — заново · Esc — освободить мышь"
+HUD_OBJECTIVE_ELIMINATE_HARBOR,Eliminate Harbourmaster Vane on the lit terrace of the walled mansion,Устраните начальника порта Вейна на освещённой террасе особняка за стеной
+HUD_OBJECTIVE_EXTRACT_HARBOR,Return to the boat at the south pier,Вернитесь к лодке у южного пирса
