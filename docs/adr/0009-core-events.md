@@ -53,6 +53,7 @@ HUD, миссия и экран итога, телеметрия, отладка
 | `BellRung` | колокол | звук, музыка, HUD | Р22, Р59 |
 | `DistrictAlarmChanged` | уровень тревоги района | музыка, HUD | Р22 |
 | `AgentSpawned` / `ItemSpawned` | id, архетип или вид предмета, поза | `PopulationSpawner` | Р59, ADR-0003 |
+| `AgentDespawned` | агент (заснул при выгрузке части района) | `PopulationSpawner` | полная игра, Р69, ADR-0007 |
 | `TakedownStarted` | жертва, вид, длительность | игрок (состояние `locked`), охрана (парная анимация) | Т03, Т09 |
 | `AgentDown` | агент, вид `kind: Kill \| KnockOut`, причина `cause: Takedown \| Drop \| Combat \| Accident \| Fall`, кто | охрана (анимация), счёт, миссия | Т03, Т09, Т26, Н04 |
 | `CombatEvent` | агент, фаза (`windup \| strike \| blocked \| parried \| hit`) | охрана, руки игрока, звук | Т26, Т27 |
