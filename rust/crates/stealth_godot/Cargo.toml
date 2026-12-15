@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 [dependencies]
 stealth_core = { path = "../stealth_core" }
 godot.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true

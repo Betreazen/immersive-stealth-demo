@@ -10,6 +10,7 @@
 pub mod ai;
 pub mod data;
 pub mod error;
+pub mod level;
 pub mod perception;
 pub mod player;
 pub mod util;
