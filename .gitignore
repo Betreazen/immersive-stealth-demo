@@ -16,3 +16,6 @@ tools/.venv-sfx/
 
 # Кэш Python
 __pycache__/
+
+# Настройки машины для tools/check.sh
+tools/local.env

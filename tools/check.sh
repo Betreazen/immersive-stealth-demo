@@ -11,7 +11,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+# Настройки машины (путь к Godot и т. п.) — в tools/local.env, файл вне git. Пример: GODOT=<tools>/godot/godot.exe
+[ -f tools/local.env ] && . tools/local.env
 GODOT="${GODOT:-godot}"
+command -v "$GODOT" >/dev/null 2>&1 || { echo "Godot не найден: $GODOT. Задай GODOT или tools/local.env" >&2; exit 1; }
 GODOT_TIMEOUT="${GODOT_TIMEOUT:-900}"
 QUICK=0
 case "${1:-}" in
