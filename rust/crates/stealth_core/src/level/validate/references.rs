@@ -7,7 +7,7 @@ use super::{at, building_file};
 use crate::config::{GameTuning, Scope, Validator};
 use crate::level::schema::{
     BuildingFile, EntranceKind, Guard, GuardKind, KeyHolder, Ladder, OutdoorFile, PickupKind,
-    PlacementFile, RawLevel, RoofKind, ZoneKind,
+    PlacementFile, RawLevel, Refuge, RoofKind, ZoneKind,
 };
 
 /// Ключей на уровень не больше: у запертой двери свой слой навигации на ключ, слоёв 32, один из
@@ -274,18 +274,7 @@ fn placement(p: &PlacementFile, ix: &Index<'_>, tuning: &GameTuning, v: &mut Val
         }
     }
     for (i, r) in p.refuges.iter().enumerate() {
-        let mut s = v.scope(&at(PF, "refuges", i, &r.id));
-        if !ix.rooms.contains_key(r.room.as_str()) {
-            missing(&mut s, "room", "комнаты", &r.room);
-        }
-        if !ix.doors.contains_key(r.door.as_str()) {
-            missing(&mut s, "door", "двери", &r.door);
-        }
-        for e in &r.entrances {
-            if !ix.entrances.contains_key(e.as_str()) {
-                missing(&mut s, "entrances", "входа", e);
-            }
-        }
+        refuge(&mut v.scope(&at(PF, "refuges", i, &r.id)), r, ix);
     }
     pickups(p, ix, v);
     keys(p, ix, v);
@@ -380,5 +369,36 @@ fn keys(p: &PlacementFile, ix: &Index<'_>, v: &mut Validator) {
                 Some(_) => {}
             }
         }
+    }
+}
+
+/// Укрытие: комната, дверь и входы существуют и все из здания комнаты.
+fn refuge(s: &mut Scope<'_>, r: &Refuge, ix: &Index<'_>) {
+    let home = ix.rooms.get(r.room.as_str()).map(|(b, _)| b.id.as_str());
+    if home.is_none() {
+        missing(s, "room", "комнаты", &r.room);
+    }
+    let mut same =
+        |field: &str, what: &str, id: &str, owner: Option<&BuildingFile>| match (owner, home) {
+            (None, _) => missing(s, field, what, id),
+            (Some(b), Some(h)) if b.id != h => s.fail(
+                field,
+                format!("«{id}» из здания «{}», а комната укрытия — из «{h}»", b.id),
+            ),
+            _ => {}
+        };
+    same(
+        "door",
+        "двери",
+        &r.door,
+        ix.doors.get(r.door.as_str()).map(|x| x.0),
+    );
+    for e in &r.entrances {
+        same(
+            "entrances",
+            "входа",
+            e,
+            ix.entrances.get(e.as_str()).map(|x| x.0),
+        );
     }
 }

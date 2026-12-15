@@ -13,9 +13,10 @@ mod query;
 pub mod schema;
 mod validate;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
-pub use load::load_dir;
+pub use load::{BUILDINGS_DIR, LEVEL_FILES, load_dir, load_sources, read_dir_sources};
 pub use query::RoomRef;
 pub use schema::*;
 pub use validate::{MAX_KEYS, validate};
@@ -32,9 +33,20 @@ pub struct LevelData {
 }
 
 impl LevelData {
-    /// Читает и проверяет папку уровня. Все ошибки — одним списком с путём до поля.
+    /// Разбирает и проверяет тексты файлов уровня: ключ — путь от папки уровня через `/`
+    /// (`level.toml`, `buildings/mansion.toml`), значение — текст. Так игра передаёт файлы,
+    /// прочитанные через Godot. Все ошибки — одним списком с путём до поля.
+    pub fn from_sources(
+        files: &BTreeMap<String, String>,
+        tuning: &GameTuning,
+    ) -> ConfigResult<Self> {
+        Self::from_raw(load_sources(files)?, tuning)
+    }
+
+    /// Читает с диска и проверяет папку уровня (для тестов и инструментов): обёртка над
+    /// [`Self::from_sources`].
     pub fn load(dir: &Path, tuning: &GameTuning) -> ConfigResult<Self> {
-        Self::from_raw(load_dir(dir)?, tuning)
+        Self::from_sources(&read_dir_sources(dir)?, tuning)
     }
 
     /// Проверяет уже прочитанные данные.

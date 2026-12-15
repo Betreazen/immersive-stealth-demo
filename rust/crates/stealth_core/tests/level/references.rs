@@ -365,3 +365,40 @@ fn dormer_is_a_top_storey_window_on_a_pitched_roof() {
     });
     assert_problem(&raw, &["dormers[0]", ".entrance", "warehouse.v9"]);
 }
+
+#[test]
+fn refuge_room_door_and_entrances_are_of_one_building() {
+    let mut raw = minimal();
+    let mut shed = building(&mut raw, "warehouse").clone();
+    shed.id = "shed".into();
+    shed.footprint.min[0] += 20.0;
+    shed.footprint.max[0] += 20.0;
+    shed.rooms = vec![stealth_core::level::Room {
+        id: "shed.room".into(),
+        ..shed.rooms[0].clone()
+    }];
+    shed.rooms[0].rect = shed.footprint;
+    shed.doors = vec![stealth_core::level::Door {
+        id: "shed.d1".into(),
+        key: None,
+        ..shed.doors[0].clone()
+    }];
+    shed.entrances.clear();
+    shed.voids.clear();
+    shed.stairs.clear();
+    shed.ladders.clear();
+    shed.blocks.clear();
+    raw.buildings.push(shed);
+    assert_valid(&raw);
+    raw.placement.refuges.push(Refuge {
+        door: "shed.d1".into(),
+        ..refuge()
+    });
+    assert_problem(&raw, &["refuges[0]", ".door", "shed.d1", "warehouse"]);
+    raw.placement.refuges[0] = Refuge {
+        room: "shed.room".into(),
+        door: "shed.d1".into(),
+        ..refuge()
+    };
+    assert_problem(&raw, &["refuges[0]", ".entrances", "warehouse.v2", "shed"]);
+}

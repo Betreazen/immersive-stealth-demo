@@ -1,10 +1,10 @@
-//! Точки и области вне зданий: прямоугольники и коробки корректны, точки лежат в границах уровня,
-//! направления не нулевые.
+//! Точки и области: прямоугольники и коробки вне зданий корректны, точки и геометрия лежат в
+//! границах уровня, направления не нулевые.
 
 use super::at;
 use super::geometry::{aabb, rect};
 use crate::config::{Scope, Validator};
-use crate::level::schema::{Aabb, Heading, Point, RawLevel, Rect};
+use crate::level::schema::{Aabb, Block, Heading, Point, RawLevel, Rect, Water};
 
 pub(super) fn check(raw: &RawLevel, v: &mut Validator) {
     let bounds = raw.level.bounds;
@@ -16,33 +16,7 @@ pub(super) fn check(raw: &RawLevel, v: &mut Validator) {
     heading(&mut s, "start.facing", l.start.facing);
     boxed(&mut s, "extraction", &l.extraction);
 
-    let o = &raw.outdoor;
-    for (i, z) in o.zones.iter().enumerate() {
-        rect(
-            &mut v.scope(&at("outdoor.toml", "zones", i, &z.id)),
-            "rect",
-            &z.rect,
-        );
-    }
-    for (i, b) in o.blocks.iter().enumerate() {
-        let mut s = v.scope(&at("outdoor.toml", "blocks", i, &b.id));
-        aabb(&mut s, ("min", b.min), ("max", b.max));
-    }
-    for (i, h) in o.hatches.iter().enumerate() {
-        inb(
-            &mut v.scope(&at("outdoor.toml", "hatches", i, &h.id)),
-            "position",
-            h.position,
-        );
-    }
-    for b in &raw.buildings {
-        let file = super::building_file(&b.id);
-        let fp = &b.footprint;
-        let mut s = v.scope(&file);
-        for (field, [x, z]) in [("footprint.min", fp.min), ("footprint.max", fp.max)] {
-            inb(&mut s, field, [x, 0.0, z]);
-        }
-    }
+    world(raw, &bounds, v);
     for (i, light) in raw.lights.lights.iter().enumerate() {
         inb(
             &mut v.scope(&at("lights.toml", "lights", i, &light.id)),
@@ -62,6 +36,76 @@ pub(super) fn check(raw: &RawLevel, v: &mut Validator) {
         let mut s = v.scope(&format!("routes.toml: sightlines[{i}]"));
         inb(&mut s, "from", line.from);
         inb(&mut s, "to", line.to);
+    }
+}
+
+/// Геометрия улицы и зданий в границах уровня: зоны, блоки, выходы из воды, люки, пятна зданий,
+/// лестницы и основания входов.
+fn world(raw: &RawLevel, bounds: &Rect, v: &mut Validator) {
+    let inb = |s: &mut Scope<'_>, field: &str, p: Point| in_bounds(s, field, p, bounds);
+    let flat = |[x, z]: [f32; 2]| [x, 0.0, z];
+    let of = "outdoor.toml";
+    let o = &raw.outdoor;
+    for (i, z) in o.zones.iter().enumerate() {
+        let mut s = v.scope(&at(of, "zones", i, &z.id));
+        rect(&mut s, "rect", &z.rect);
+        inb(&mut s, "rect.min", flat(z.rect.min));
+        inb(&mut s, "rect.max", flat(z.rect.max));
+    }
+    for (i, h) in o.hatches.iter().enumerate() {
+        inb(
+            &mut v.scope(&at(of, "hatches", i, &h.id)),
+            "position",
+            h.position,
+        );
+    }
+    for (i, b) in o.blocks.iter().enumerate() {
+        aabb(
+            &mut v.scope(&at(of, "blocks", i, &b.id)),
+            ("min", b.min),
+            ("max", b.max),
+        );
+    }
+    blocks(of, &o.blocks, bounds, v);
+    water_exits(of, &o.water, bounds, v);
+    for b in &raw.buildings {
+        let file = super::building_file(&b.id);
+        let mut s = v.scope(&file);
+        inb(&mut s, "footprint.min", flat(b.footprint.min));
+        inb(&mut s, "footprint.max", flat(b.footprint.max));
+        for (i, st) in b.stairs.iter().enumerate() {
+            let mut s = v.scope(&at(&file, "stairs", i, &st.id));
+            inb(&mut s, "bottom", st.bottom);
+            inb(&mut s, "top", st.top);
+        }
+        for (i, e) in b.entrances.iter().enumerate() {
+            inb(
+                &mut v.scope(&at(&file, "entrances", i, &e.id)),
+                "base",
+                e.base,
+            );
+        }
+        blocks(&file, &b.blocks, bounds, v);
+        water_exits(&file, &b.water, bounds, v);
+    }
+}
+
+/// Блоки файла: углы в границах уровня.
+fn blocks(file: &str, list: &[Block], bounds: &Rect, v: &mut Validator) {
+    for (i, b) in list.iter().enumerate() {
+        let mut s = v.scope(&at(file, "blocks", i, &b.id));
+        in_bounds(&mut s, "min", b.min, bounds);
+        in_bounds(&mut s, "max", b.max, bounds);
+    }
+}
+
+/// Выходы из воды файла в границах уровня.
+fn water_exits(file: &str, list: &[Water], bounds: &Rect, v: &mut Validator) {
+    for (i, w) in list.iter().enumerate() {
+        let mut s = v.scope(&at(file, "water", i, &w.id));
+        for (j, &exit) in w.exits.iter().enumerate() {
+            in_bounds(&mut s, &format!("exits[{j}]"), exit, bounds);
+        }
     }
 }
 

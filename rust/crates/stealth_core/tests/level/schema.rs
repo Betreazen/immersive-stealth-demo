@@ -111,3 +111,62 @@ fn buildings_are_read_in_file_name_order() {
     let ids: Vec<_> = raw.buildings.iter().map(|b| b.id.as_str()).collect();
     assert_eq!(ids, ["a_shed", "warehouse"]);
 }
+
+/// Тексты всех файлов фикстуры: ключ — путь от папки уровня через `/`.
+fn fixture_sources() -> std::collections::BTreeMap<String, String> {
+    let dir = fixture_dir("minimal");
+    let mut files = std::collections::BTreeMap::new();
+    for name in [
+        "level.toml",
+        "outdoor.toml",
+        "lights.toml",
+        "placement.toml",
+        "routes.toml",
+        "mission.toml",
+        "metrics.toml",
+        "buildings/warehouse.toml",
+    ] {
+        let text = std::fs::read_to_string(dir.join(name)).expect("файл фикстуры читается");
+        files.insert(name.to_owned(), text);
+    }
+    files
+}
+
+#[test]
+fn level_loads_from_file_texts_as_from_disk() {
+    let from_texts = LevelData::from_sources(&fixture_sources(), &tuning())
+        .unwrap_or_else(|e| panic!("уровень не загрузился из текстов: {e}"));
+    let from_disk = LevelData::load(&fixture_dir("minimal"), &tuning())
+        .unwrap_or_else(|e| panic!("уровень не загрузился с диска: {e}"));
+    assert_eq!(from_texts, from_disk);
+}
+
+#[test]
+fn missing_and_unknown_file_texts_are_errors() {
+    let mut files = fixture_sources();
+    files.remove("routes.toml");
+    files.insert("notes.toml".into(), String::new());
+    let errors = match LevelData::from_sources(&files, &tuning()) {
+        Err(ConfigError::Invalid(list)) => list,
+        Ok(_) => panic!("неполный набор файлов загрузился"),
+        Err(other) => panic!("ожидался список ошибок, а пришло: {other}"),
+    };
+    assert!(
+        errors.iter().any(|e| e.starts_with("routes.toml: ")),
+        "{errors:#?}"
+    );
+    assert!(
+        errors.iter().any(|e| e.starts_with("notes.toml: ")),
+        "{errors:#?}"
+    );
+}
+
+#[test]
+fn building_texts_are_taken_in_name_order() {
+    let mut files = fixture_sources();
+    let text = files["buildings/warehouse.toml"].replace("warehouse", "a_shed");
+    files.insert("buildings/a_shed.toml".into(), text);
+    let raw = level::load_sources(&files).unwrap_or_else(|e| panic!("{e}"));
+    let ids: Vec<_> = raw.buildings.iter().map(|b| b.id.as_str()).collect();
+    assert_eq!(ids, ["a_shed", "warehouse"]);
+}

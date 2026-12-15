@@ -1,15 +1,16 @@
 //! `LevelData` — проверенные данные уровня для Godot (ADR-0001, «Слой gdext»).
 //!
-//! Загрузка и проверка — в ядре (`stealth_core::level`). Здесь только перевод: путь Godot → путь
-//! диска, ошибки → `PackedStringArray`, всё дерево данных → `Dictionary` одной общей функцией
-//! (serde → `toml::Value` → `Variant`), без ручных «видов» на каждое поле.
+//! Загрузка и проверка — в ядре (`stealth_core::level`). Здесь только перевод: файлы папки читаются
+//! через `FileAccess` (как настройки, `config.rs`) и передаются ядру текстами, ошибки →
+//! `PackedStringArray`, всё дерево данных → `Dictionary` одной общей функцией (serde →
+//! `toml::Value` → `Variant`), без ручных «видов» на каждое поле.
 
-use std::path::PathBuf;
+use std::collections::BTreeMap;
 
-use godot::classes::{IRefCounted, ProjectSettings};
+use godot::classes::{DirAccess, FileAccess, IRefCounted};
 use godot::prelude::*;
 use stealth_core::ConfigError;
-use stealth_core::level::{self as core_level, Surface};
+use stealth_core::level::{self as core_level, BUILDINGS_DIR, LEVEL_FILES, Surface};
 
 use crate::config::GameConfig;
 use crate::convert::to_vec3;
@@ -29,17 +30,15 @@ impl IRefCounted for LevelData {}
 
 #[godot_api]
 impl LevelData {
-    /// Читает и проверяет папку уровня (`res://…`, `user://…` или путь диска) по настройкам
-    /// `config`. Всегда возвращает объект: успех — `ok()`, ошибки — `errors()`.
+    /// Читает и проверяет папку уровня (`res://…` или `user://…`) по настройкам `config`. Файлы
+    /// читаются через `FileAccess`, поэтому работают и из pck экспортированной игры. Всегда
+    /// возвращает объект: успех — `ok()`, ошибки — `errors()`.
     #[func]
     fn load(dir: GString, config: Gd<GameConfig>) -> Gd<LevelData> {
-        let path = PathBuf::from(
-            ProjectSettings::singleton()
-                .globalize_path(&dir)
-                .to_string(),
-        );
         let tuning = config.bind().tuning();
-        let (data, errors) = match core_level::LevelData::load(&path, &tuning) {
+        let loaded = read_sources(&dir.to_string())
+            .and_then(|files| core_level::LevelData::from_sources(&files, &tuning));
+        let (data, errors) = match loaded {
             Ok(data) => (Some(data), Vec::new()),
             Err(ConfigError::Invalid(list)) => (None, list),
             Err(other) => (None, vec![other.to_string()]),
@@ -133,5 +132,42 @@ fn to_variant(value: &toml::Value) -> Variant {
             }
             dict.to_variant()
         }
+    }
+}
+
+/// Тексты файлов папки уровня через `FileAccess`: обязательные файлы и `buildings/*.toml` в
+/// порядке имён. Отсутствующий файл пропускается — о нём сообщит ядро; ошибка чтения — списком.
+fn read_sources(dir: &str) -> Result<BTreeMap<String, String>, ConfigError> {
+    let mut names: Vec<String> = LEVEL_FILES.iter().map(|&n| n.to_owned()).collect();
+    let buildings = format!("{dir}/{BUILDINGS_DIR}");
+    if DirAccess::dir_exists_absolute(&buildings) {
+        let mut stems: Vec<String> = DirAccess::get_files_at(&buildings)
+            .as_slice()
+            .iter()
+            .map(GString::to_string)
+            .filter(|f| f.ends_with(".toml"))
+            .collect();
+        stems.sort();
+        names.extend(stems.into_iter().map(|f| format!("{BUILDINGS_DIR}/{f}")));
+    }
+    let mut files = BTreeMap::new();
+    let mut errors = Vec::new();
+    for name in names {
+        let path = format!("{dir}/{name}");
+        if !FileAccess::file_exists(&path) {
+            continue;
+        }
+        let text = FileAccess::get_file_as_string(&path);
+        let error = FileAccess::get_open_error();
+        if text.is_empty() && error != godot::global::Error::OK {
+            errors.push(format!("{name}: файл не прочитан: {error:?}"));
+            continue;
+        }
+        files.insert(name, text.to_string());
+    }
+    if errors.is_empty() {
+        Ok(files)
+    } else {
+        Err(ConfigError::Invalid(errors))
     }
 }

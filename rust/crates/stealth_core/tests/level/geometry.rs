@@ -224,3 +224,31 @@ fn voids_and_stairs_go_upward() {
     assert_problem(&raw, &["voids[0]", "to_level", "выше"]);
     assert_problem(&raw, &["stairs[0]", "to_level", "выше"]);
 }
+
+#[test]
+fn zones_blocks_water_exits_stairs_and_entrances_lie_inside_bounds() {
+    let mut raw = minimal();
+    raw.outdoor.zones[1].rect.max[1] = 31.0;
+    assert_problem(&raw, &["outdoor.toml: zones[1]", "rect.max", "границ"]);
+    let mut raw = minimal();
+    raw.outdoor.blocks[0].min[0] = -21.0;
+    assert_problem(&raw, &["outdoor.toml: blocks[0]", "min", "границ"]);
+    let mut raw = minimal();
+    building(&mut raw, "warehouse").blocks[0].max[2] = 30.5;
+    assert_problem(
+        &raw,
+        &["buildings/warehouse.toml: blocks[0]", "max", "границ"],
+    );
+    let mut raw = minimal();
+    raw.outdoor.water[0].exits.push([-20.5, 0.0, 25.0]);
+    assert_problem(&raw, &["water[0]", "exits[1]", "границ"]);
+    let mut raw = minimal();
+    building(&mut raw, "warehouse").stairs[0].top = [9.0, 4.0, 35.0];
+    assert_problem(&raw, &["stairs[0]", "top", "границ"]);
+    let mut raw = minimal();
+    building(&mut raw, "warehouse").stairs[0].bottom = [35.0, 0.0, 1.0];
+    assert_problem(&raw, &["stairs[0]", "bottom", "границ"]);
+    let mut raw = minimal();
+    raw.level.bounds.max[1] = 7.0;
+    assert_problem(&raw, &["entrances[0]", "warehouse.v1", "base", "границ"]);
+}
