@@ -62,7 +62,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(InputActions.TOGGLE_DEBUG):
 		_debug_view.toggle()
 		_hud.set_debug_visible(_debug_view.visible)
-	elif event.is_action_pressed(InputActions.RELOAD_TUNING) and OS.is_debug_build() and context != null:
+	elif event.is_action_pressed(InputActions.DEBUG_RELOAD_TUNING) and OS.is_debug_build() and context != null:
 		# Перечитать TOML на лету: подбирать числа, не перезапуская игру.
 		if context.config.reload():
 			print("Настройки перечитаны")
