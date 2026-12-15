@@ -125,6 +125,9 @@ Godot берётся из переменной `GODOT` (по умолчанию 
 (900 с). Хук перед коммитом с `--quick` включается так: `git config core.hooksPath tools/hooks`.
 Если проверка скриптов упала из-за устаревшего кеша классов (новый `class_name`, свежий клон),
 она сама один раз запускает импорт Godot и повторяет проверку.
+CI на GitHub Actions (`.github/workflows/ci.yml`) прогоняет полный `tools/check.sh` на Linux при
+каждом push в `main`, на pull request и вручную: Rust по `rust-version` (1.94), Godot 4.7.2, кэш
+Cargo и LFS. Результат — во вкладке Actions репозитория, JUnit-отчёт GUT — артефакт `gut-junit`.
 Тесты на GUT 9.7.1 лежат в `game/tests/gut/` (имена `test_*.gd`), JUnit-отчёт —
 `game/reports/gut-junit.xml`. Общие помощники тестов на сцене — `game/tests/support/scene_helpers.gd`.
 
