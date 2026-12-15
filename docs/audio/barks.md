@@ -40,6 +40,19 @@
 
 Как синтезировать голоса и раскрывать ИИ-контент — §6.
 
+**Описания голосов для синтеза по описанию** (Qwen3-TTS для черновиков, версия 2 после слепого
+сравнения, 2026-12-15; `<data>\tts\compare\phrases.json`). В первой версии слова «higher voice» и
+«speaking quickly» дали женские и детские голоса и быструю речь (`tts_comparison.md` §6.2).
+
+| Голос | Описание (на английском — так модели понимают лучше) |
+|---|---|
+| А, сержант | An adult man in his fifties with a low, hoarse, gravelly male baritone voice, weary and unhurried, a tired night-watch sergeant; short pauses between sentences |
+| Б, молодой стражник | An adult man of about twenty-five with a clear male tenor voice, tense and a little nervous but unhurried; short pauses between sentences |
+| В, Вейн | An adult man in his sixties with a dry, cold male baritone voice and precise, unhurried aristocratic diction, arrogant and irritated; short pauses between sentences |
+
+Эмоция добавляется к описанию для каждой строки (шёпот, крик, разговор). У ElevenLabs — готовые
+голоса и скорость 0,9.
+
 ## 3. Реплики охраны на переходах тревоги
 
 Состояния ядра — `Unaware` (спокоен), `Suspicious` (подозревает, идёт проверить), `Alerted` (видит
