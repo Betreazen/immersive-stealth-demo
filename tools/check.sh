@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Одна команда проверки проекта (ADR-0021). Тот же скрипт — локально, в хуке и в CI.
+#
+#   tools/check.sh           все шаги
+#   tools/check.sh --quick   fmt, clippy, проверка скриптов (для хука перед коммитом)
+#
+# Godot берётся из $GODOT (по умолчанию `godot`). Тяжёлые шаги идут под общим замком ПК
+# (tools/heavy.sh cpu); cargo берёт замок сам через tools/cargo.sh.
+# Свои скрипты вызываются через `bash`, чтобы не зависеть от бита исполнения в клоне.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+GODOT="${GODOT:-godot}"
+GODOT_TIMEOUT="${GODOT_TIMEOUT:-900}"
+QUICK=0
+case "${1:-}" in
+  "") ;;
+  --quick) QUICK=1 ;;
+  *) echo "Использование: tools/check.sh [--quick]" >&2; exit 64 ;;
+esac
+
+step() { printf '\n=== %s ===\n' "$1"; }
+godot_run() {  # godot_run "<что>" <аргументы Godot...>
+  local what="$1"; shift
+  bash tools/heavy.sh cpu "$what" -- timeout "$GODOT_TIMEOUT" "$GODOT" --headless --path game "$@"
+}
+
+step "cargo fmt --check"
+bash tools/cargo.sh fmt --all --check
+
+step "cargo clippy -D warnings"
+bash tools/cargo.sh clippy --workspace --all-targets -- -D warnings
+
+if (( QUICK == 0 )); then
+  step "cargo test"
+  bash tools/cargo.sh test --workspace
+
+  step "сборка расширения"
+  bash tools/build_extension.sh
+
+  step "импорт Godot"
+  godot_run "godot import" --import
+fi
+
+step "проверка скриптов"
+GODOT="$GODOT" bash tools/heavy.sh cpu "check_scripts" -- bash tools/check_scripts.sh
+
+if (( QUICK == 0 )); then
+  step "тесты игры (run_tests.gd)"
+  godot_run "run_tests" -s res://tests/run_tests.gd
+
+  step "тесты гавани (harbor_level_tests.gd)"
+  godot_run "harbor_level_tests" -s res://tests/harbor_level_tests.gd
+
+  step "GUT"
+  mkdir -p game/reports  # GUT сам каталог для JUnit не создаёт
+  godot_run "gut" -s addons/gut/gut_cmdln.gd -gconfig=res://.gutconfig.json -gexit
+fi
+
+printf '\nВсе проверки пройдены%s.\n' "$([[ $QUICK == 1 ]] && echo ' (быстрые)' || true)"

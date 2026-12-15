@@ -1,6 +1,8 @@
 rust/target/
 game/.godot/
 game/bin/
+# Отчёты тестов (JUnit от GUT)
+game/reports/
 
 # Локальные данные Claude Code (в том числе изолированные рабочие копии агентов)
 .claude/worktrees/

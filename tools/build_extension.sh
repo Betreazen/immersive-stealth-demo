@@ -11,7 +11,7 @@ case "$PROFILE" in
   *) echo "Профиль: debug или release" >&2; exit 64 ;;
 esac
 
-"$ROOT/tools/cargo.sh" build -p stealth_godot "${FLAGS[@]}"
+bash "$ROOT/tools/cargo.sh" build -p stealth_godot "${FLAGS[@]}"
 
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) LIB="stealth_godot.dll" ;;
@@ -20,5 +20,10 @@ case "$(uname -s)" in
 esac
 
 mkdir -p "$ROOT/game/bin"
+# Одинаковую библиотеку не копируем: на Windows её держит любой запущенный Godot, и cp упал бы.
+if cmp -s "$ROOT/rust/target/$PROFILE/$LIB" "$ROOT/game/bin/$LIB"; then
+  echo "Готово: game/bin/$LIB ($PROFILE) уже актуальна"
+  exit 0
+fi
 cp "$ROOT/rust/target/$PROFILE/$LIB" "$ROOT/game/bin/$LIB"
 echo "Готово: game/bin/$LIB ($PROFILE)"

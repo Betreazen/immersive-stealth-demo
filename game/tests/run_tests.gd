@@ -721,28 +721,23 @@ func test_level_routes_are_traversable() -> bool:
 
 
 # --- Помощники -----------------------------------------------------------------------------------
+# Общие помощники — в tests/support/scene_helpers.gd (SceneHelpers); здесь тонкие обёртки под прежними
+# именами. Помощники, нужные только этому раннеру, остаются ниже.
 
 func _boot() -> Main:
-	var main := (load(MAIN_SCENE) as PackedScene).instantiate() as Main
-	root.add_child(main)
-	await _frames(SETTLE_FRAMES)
-	return main
+	return await SceneHelpers.boot(self, MAIN_SCENE, SETTLE_FRAMES)
 
 
 func _teardown() -> void:
-	for child in root.get_children():
-		if child is Main:
-			child.queue_free()
-	await process_frame
-	await process_frame
+	await SceneHelpers.teardown(self)
 
 
 func _guard(main: Main, guard_name: String) -> Guard:
-	return main.level.get_node("Actors/" + guard_name) as Guard
+	return SceneHelpers.guard(main, guard_name)
 
 
 func _place_player(main: Main, feet: Vector3) -> void:
-	main.context.player.place_at(feet)
+	SceneHelpers.place_player(main, feet)
 
 
 ## Подменяет ввод игрока: `modifier` получает пустой ввод кадра и заполняет его. Пустой — без ввода.
@@ -851,16 +846,11 @@ func _plan_blink(main: Main, feet: Vector3, aim_at: Vector3) -> BlinkPlanView:
 
 
 func _frames(count: int) -> void:
-	for i in count:
-		await physics_frame
+	await SceneHelpers.frames(self, count)
 
 
 func _wait_for(condition: Callable, max_frames: int) -> bool:
-	for i in max_frames:
-		if condition.call():
-			return true
-		await physics_frame
-	return bool(condition.call())
+	return await SceneHelpers.wait_for(self, condition, max_frames)
 
 
 func _check(condition: bool, message: String) -> void:

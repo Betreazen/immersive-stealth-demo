@@ -32,6 +32,10 @@ gdscript/warnings/narrowing_conversion=1
 window/size/viewport_width=1600
 window/size/viewport_height=900
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/gut/plugin.cfg")
+
 [game]
 
 config/tuning_directory="res://data/tuning"

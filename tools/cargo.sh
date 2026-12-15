@@ -10,4 +10,4 @@ JOBS=()
 if [[ -n "${CARGO_JOBS:-}" ]]; then JOBS=(-j "$CARGO_JOBS"); fi
 
 cd "$ROOT/rust"
-exec "$ROOT/tools/heavy.sh" cpu "cargo $*" -- cargo "$@" "${JOBS[@]}"
+exec bash "$ROOT/tools/heavy.sh" cpu "cargo $*" -- cargo "$@" "${JOBS[@]}"

@@ -21,6 +21,11 @@
 *.ttf filter=lfs diff=lfs merge=lfs -text
 *.otf filter=lfs diff=lfs merge=lfs -text
 
+# Аддоны — без LFS: должны работать в клоне без git-lfs. Бинарными они остаются (-text выше).
+# Сейчас в addons/ из LFS-типов попадают только png и ttf (GUT).
+game/addons/**/*.png -filter -diff -merge
+game/addons/**/*.ttf -filter -diff -merge
+
 # Собранные библиотеки GDExtension в git не попадают (см. .gitignore), но если попадут — бинарно.
 *.dll binary
 *.so binary

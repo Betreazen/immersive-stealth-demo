@@ -103,6 +103,22 @@ F5 в игре перечитывает файлы. Если новые знач
 
 ## Тесты
 
+Все проверки — одной командой (ADR-0021); тот же скрипт работает в хуке и в CI:
+
+```bash
+GODOT=/путь/к/godot tools/check.sh           # всё: fmt, clippy, тесты ядра, сборка расширения,
+                                             # импорт, проверка скриптов, run_tests, гавань, GUT
+GODOT=/путь/к/godot tools/check.sh --quick   # быстро: fmt, clippy, проверка скриптов
+```
+
+Godot берётся из переменной `GODOT` (по умолчанию `godot`; на этом ПК —
+`<tools>/godot-4.7.2/Godot_v4.7.2-stable_win64_console.exe`), таймаут одного запуска — `GODOT_TIMEOUT`
+(900 с). Хук перед коммитом с `--quick` включается так: `git config core.hooksPath tools/hooks`.
+Тесты на GUT 9.7.1 лежат в `game/tests/gut/` (имена `test_*.gd`), JUnit-отчёт —
+`game/reports/gut-junit.xml`. Общие помощники тестов на сцене — `game/tests/support/scene_helpers.gd`.
+
+Ручные команды (справка):
+
 ```bash
 tools/cargo.sh test --workspace                       # ядро: 181 юнит-тест
 tools/cargo.sh clippy --workspace --all-targets
@@ -111,6 +127,7 @@ tools/cargo.sh clippy --workspace --all-targets
 godot --headless --path game --import
 godot --headless --path game -s res://tests/run_tests.gd
 godot --headless --path game -s res://tests/harbor_level_tests.gd   # уровень «Солёная гавань»
+mkdir -p game/reports && godot --headless --path game -s addons/gut/gut_cmdln.gd -gconfig=res://.gutconfig.json -gexit
 ```
 
 Юнит-тесты ядра читают **поставляемые** TOML-файлы, поэтому сломанные настройки ловятся в CI.
@@ -138,8 +155,9 @@ game/
   levels/demo_district/   демо-квартал
   ui/hud/                 интерфейс
   localization/           строки (ru, en)
-  tests/                  интеграционные тесты
-tools/                    сборка
+  tests/                  интеграционные тесты (gut/ — тесты GUT, support/ — общие помощники)
+  addons/gut/             GUT 9.7.1 (MIT), фреймворк тестов
+tools/                    сборка и проверки (check.sh, check_scripts.sh, hooks/)
 docs/                     архитектура
 ```
 
