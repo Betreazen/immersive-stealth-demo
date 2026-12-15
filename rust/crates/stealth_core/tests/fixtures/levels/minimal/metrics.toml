@@ -1,0 +1,9 @@
+isovist_step = 0.5
+isovist_range = 20.0
+isovist_fov_deg = 90.0
+probe_points = 8
+
+[[corridors]]
+metric = "m6"
+min = 2.0
+max = 6.0

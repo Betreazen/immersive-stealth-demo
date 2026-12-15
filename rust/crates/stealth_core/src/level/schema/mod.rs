@@ -1,0 +1,331 @@
+//! Схема данных уровня (ADR-0001): serde-типы всех файлов папки `game/data/levels/<id>/`.
+//!
+//! Это и есть документация формата для сессии уровня. Правила, общие для всех файлов:
+//!
+//! - Все поля обязательны, кроме помеченных `Option`. Пустой список пишется явно: `voids = []`.
+//! - Неизвестное поле — ошибка (`deny_unknown_fields`): опечатка в имени не теряется.
+//! - Значений по умолчанию в коде нет. Версий схемы в файлах нет.
+//! - Координаты — метры, мировые: +X — восток, −Z — север, +Y — вверх. Точка `[x, y, z]`,
+//!   прямоугольник на плане — `[x, z]`.
+//! - Этажи нумеруются как в документах уровня: `1` — уровень земли, `0` — подвал, дальше вверх.
+//! - Идентификаторы — `snake_case`. У сущностей здания id составной: `<здание>.<местный>`,
+//!   например `mansion.v13`. Внутри уровня id уникален в своём виде.
+//! - Строки для игрока — только ключи `strings.csv`. Числа геймплея — в `game/data/tuning/`.
+
+mod building;
+mod placement;
+mod routes;
+
+pub use building::*;
+pub use placement::*;
+pub use routes::*;
+
+use serde::{Deserialize, Serialize};
+
+/// Точка в мире `[x, y, z]`, м.
+pub type Point = [f32; 3];
+
+/// Горизонтальное направление `[x, z]` (не обязательно единичное): `[0, -1]` — на север,
+/// `[1, 1]` — на юго-восток.
+pub type Heading = [f32; 2];
+
+/// Прямоугольник на плане, выровненный по осям: `min` и `max` — `[x, z]`, м.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rect {
+    /// Северо-западный угол `[x, z]`: меньшие x и z.
+    pub min: [f32; 2],
+    /// Юго-восточный угол `[x, z]`: большие x и z.
+    pub max: [f32; 2],
+}
+
+/// Коробка в мире, выровненная по осям: `min` и `max` — `[x, y, z]`, м.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Aabb {
+    /// Угол с наименьшими координатами.
+    pub min: Point,
+    /// Угол с наибольшими координатами.
+    pub max: Point,
+}
+
+/// Поверхность под ногами: от неё зависит радиус шума шага (Р44, множители — `noise.toml`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Surface {
+    /// Камень, брусчатка.
+    Stone,
+    /// Дерево: доски, настилы.
+    Wood,
+    /// Металл: пожарные лестницы, кровля из жести.
+    Metal,
+    /// Шифер кровли.
+    Slate,
+    /// Вода (шаг по мелководью).
+    Water,
+    /// Ковёр — самая тихая поверхность.
+    Carpet,
+}
+
+/// Сторона здания, на которой лежит вход: четыре стены, крыша сверху или пол снизу.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Side {
+    /// Северная стена (наименьший z пятна).
+    North,
+    /// Южная стена (наибольший z пятна).
+    South,
+    /// Восточная стена (наибольший x пятна).
+    East,
+    /// Западная стена (наименьший x пятна).
+    West,
+    /// Сверху: люк в потолке или в крыше.
+    Top,
+    /// Снизу: лаз или сток в полу.
+    Bottom,
+}
+
+/// Сторона света, куда обращена дверь или лестница.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Facing {
+    /// На север (−Z).
+    North,
+    /// На юг (+Z).
+    South,
+    /// На восток (+X).
+    East,
+    /// На запад (−X).
+    West,
+}
+
+/// Все файлы папки уровня, прочитанные, но ещё не проверенные.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RawLevel {
+    /// `level.toml` — заголовок уровня.
+    pub level: LevelFile,
+    /// `outdoor.toml` — улица.
+    pub outdoor: OutdoorFile,
+    /// `buildings/*.toml` — здания в порядке имён файлов.
+    pub buildings: Vec<BuildingFile>,
+    /// `lights.toml` — свет.
+    pub lights: LightsFile,
+    /// `placement.toml` — охрана, предметы, механизмы.
+    pub placement: PlacementFile,
+    /// `routes.toml` — заявленные пути игрока и линии взгляда.
+    pub routes: RoutesFile,
+    /// `mission.toml` — цели миссии.
+    pub mission: MissionFile,
+    /// `metrics.toml` — коридоры метрик.
+    pub metrics: MetricsFile,
+}
+
+// ---------------------------------------------------------------------------------------------
+// level.toml
+// ---------------------------------------------------------------------------------------------
+
+/// `level.toml` — заголовок уровня.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LevelFile {
+    /// Id уровня; совпадает с именем папки данных и папки сцен (`harbor_district`).
+    pub id: String,
+    /// Ключ имени уровня в `strings.csv`.
+    pub name_key: String,
+    /// Границы уровня на плане. Все точки данных лежат внутри.
+    pub bounds: Rect,
+    /// Высота земли, м.
+    pub ground: f32,
+    /// Зерно генератора случайных чисел уровня.
+    pub seed: u64,
+    /// Где и как появляется игрок.
+    pub start: Start,
+    /// Область эвакуации: дойти сюда — закончить уровень.
+    pub extraction: Aabb,
+    /// Фоновый свет (ADR-0013).
+    pub ambient: Ambient,
+}
+
+/// Старт игрока.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Start {
+    /// Точка ступней.
+    pub position: Point,
+    /// Куда смотрит игрок.
+    pub facing: Heading,
+}
+
+/// Фоновый свет уровня: луна на улице и фон внутри зданий (ADR-0013).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ambient {
+    /// Направление лунного света (куда светит), не обязательно единичное.
+    pub moon_direction: Point,
+    /// Сила лунного света на улице, 0…1.
+    pub moon_strength: f32,
+    /// Сила фонового света внутри зданий, 0…1.
+    pub indoor_strength: f32,
+}
+
+// ---------------------------------------------------------------------------------------------
+// outdoor.toml
+// ---------------------------------------------------------------------------------------------
+
+/// `outdoor.toml` — улица: зоны, уличные блоки, вода, лестницы, люки в мостовой.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutdoorFile {
+    /// Зоны: улицы, дворы, крыши с охраной, верх стен.
+    pub zones: Vec<Zone>,
+    /// Уличные блоки: стены, ящики, причалы, вывески, навесы.
+    pub blocks: Vec<Block>,
+    /// Вода: канал, гавань.
+    pub water: Vec<Water>,
+    /// Уличные лестницы (лестница крана).
+    pub ladders: Vec<Ladder>,
+    /// Люки в мостовой (вход в подвал или сток).
+    pub hatches: Vec<StreetHatch>,
+}
+
+/// Зона улицы: место на плане с полом на одной высоте.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Zone {
+    /// Id зоны.
+    pub id: String,
+    /// Прямоугольник зоны на плане.
+    pub rect: Rect,
+    /// Высота пола зоны, м.
+    pub elevation: f32,
+    /// Поверхность пола.
+    pub surface: Surface,
+    /// Вид зоны.
+    pub kind: ZoneKind,
+}
+
+/// Вид зоны улицы.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ZoneKind {
+    /// Улица, проулок, площадь.
+    Street,
+    /// Двор.
+    Yard,
+    /// Крыша, по которой ходят (охрана на крыше).
+    Roof,
+    /// Верх стены.
+    Wall,
+}
+
+/// Блок — коробка геометрии: стена, ящик, причал, навес, плита балкона. Одна схема у уличных
+/// блоков и у блоков здания.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Block {
+    /// Id блока; у блока здания — `<здание>.<местный>`.
+    pub id: String,
+    /// Угол с наименьшими координатами.
+    pub min: Point,
+    /// Угол с наибольшими координатами.
+    pub max: Point,
+    /// Поверхность верха.
+    pub surface: Surface,
+    /// По верху можно ходить.
+    pub walkable_top: bool,
+}
+
+/// Вода: любая вода прячет тело (Р32), охрана в неё не заходит (Р67).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Water {
+    /// Id воды; у воды здания — `<здание>.<местный>`.
+    pub id: String,
+    /// Прямоугольник воды на плане.
+    pub rect: Rect,
+    /// Высота поверхности воды, м.
+    pub surface_y: f32,
+    /// Глубина от поверхности до дна, м.
+    pub depth: f32,
+    /// Выходы из воды — точки на кромке, где можно выбраться. К ним идут погоня и облава (Р67).
+    /// Хотя бы один.
+    pub exits: Vec<Point>,
+}
+
+/// Лестница, по которой лезут руками: стремянка, лестница к люку, пожарная (Т20). Охрана по ним
+/// не ходит.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ladder {
+    /// Id лестницы; у лестницы здания — `<здание>.<местный>`.
+    pub id: String,
+    /// Вид лестницы.
+    pub kind: LadderKind,
+    /// Низ лестницы (у ступеней).
+    pub bottom: Point,
+    /// Верх лестницы.
+    pub top: Point,
+    /// Куда обращена лестница (сторона, с которой на неё встают).
+    pub facing: Facing,
+    /// Поверхность ступеней: у пожарной — `metal` (Р46).
+    pub surface: Surface,
+    /// Id окон-входов, у которых на лестнице есть площадка.
+    pub landings: Vec<String>,
+}
+
+/// Вид лестницы.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LadderKind {
+    /// Стремянка.
+    Step,
+    /// Лестница к люку.
+    Hatch,
+    /// Пожарная лестница на фасаде.
+    FireEscape,
+}
+
+/// Люк в мостовой: ведёт в комнату здания (подвал) или в зону.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StreetHatch {
+    /// Id люка.
+    pub id: String,
+    /// Середина люка на мостовой. Лежит в зоне вида `street` или `yard`.
+    pub position: Point,
+    /// Размер проёма `[x, z]`, м.
+    pub size: [f32; 2],
+    /// Куда ведёт: id комнаты здания или id зоны.
+    pub leads_to: String,
+    /// Id ключа из `placement.toml`, если люк заперт.
+    pub locked: Option<String>,
+}
+
+// ---------------------------------------------------------------------------------------------
+// lights.toml
+// ---------------------------------------------------------------------------------------------
+
+/// `lights.toml` — все источники света, которые влияют на стелс. В сценах интерьеров своих
+/// источников нет (ADR-0002).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LightsFile {
+    /// Источники света.
+    pub lights: Vec<Light>,
+}
+
+/// Источник света.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Light {
+    /// Id источника.
+    pub id: String,
+    /// Id пресета лампы (`LampPreset`): цвет, сила, дальность.
+    pub preset: String,
+    /// Где лампа, м.
+    pub position: Point,
+    /// Зона улицы, где висит лампа. Ровно одно из `in_zone` и `in_room`.
+    pub in_zone: Option<String>,
+    /// Комната здания, где висит лампа. Ровно одно из `in_zone` и `in_room`.
+    pub in_room: Option<String>,
+}
