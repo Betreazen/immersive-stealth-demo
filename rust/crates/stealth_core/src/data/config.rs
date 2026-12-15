@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+pub(crate) use super::validate::Validate;
+pub use super::validate::{Scope, Validator};
 use crate::error::{ConfigError, ConfigResult};
 
 /// Имена файлов доменов. Это часть схемы: загрузчик ищет `<имя>.toml` в каталоге настроек.
@@ -793,110 +795,7 @@ pub struct PerceptionBudget {
     pub max_sensor_updates_per_tick: u32,
 }
 
-// ---------------------------------------------------------------------------------------------
-// Валидация
-// ---------------------------------------------------------------------------------------------
-
-/// Собирает все ошибки сразу, чтобы геймдизайнер видел полный список, а не по одной за запуск.
-#[derive(Default)]
-pub struct Validator {
-    problems: Vec<String>,
-}
-
-impl Validator {
-    pub fn scope(&mut self, path: &str) -> Scope<'_> {
-        Scope {
-            v: self,
-            path: path.to_owned(),
-        }
-    }
-
-    pub fn finish(self) -> ConfigResult<()> {
-        if self.problems.is_empty() {
-            Ok(())
-        } else {
-            Err(ConfigError::Invalid(self.problems))
-        }
-    }
-}
-
-pub struct Scope<'a> {
-    v: &'a mut Validator,
-    path: String,
-}
-
-impl Scope<'_> {
-    pub fn scope(&mut self, child: &str) -> Scope<'_> {
-        Scope {
-            path: format!("{}.{child}", self.path),
-            v: self.v,
-        }
-    }
-
-    pub fn fail(&mut self, field: &str, message: impl Into<String>) {
-        self.v
-            .problems
-            .push(format!("{}.{field}: {}", self.path, message.into()));
-    }
-
-    pub fn positive(&mut self, field: &str, value: f32) {
-        if !(value.is_finite() && value > 0.0) {
-            self.fail(field, format!("должно быть > 0, сейчас {value}"));
-        }
-    }
-
-    pub fn non_negative(&mut self, field: &str, value: f32) {
-        if !(value.is_finite() && value >= 0.0) {
-            self.fail(field, format!("должно быть ≥ 0, сейчас {value}"));
-        }
-    }
-
-    pub fn unit(&mut self, field: &str, value: f32) {
-        if !(value.is_finite() && (0.0..=1.0).contains(&value)) {
-            self.fail(field, format!("должно быть в [0, 1], сейчас {value}"));
-        }
-    }
-
-    /// Строго внутри (0, 1).
-    pub fn open_unit(&mut self, field: &str, value: f32) {
-        if !(value.is_finite() && value > 0.0 && value < 1.0) {
-            self.fail(field, format!("должно быть в (0, 1), сейчас {value}"));
-        }
-    }
-
-    pub fn angle(&mut self, field: &str, degrees: f32, max: f32) {
-        if !(degrees.is_finite() && degrees > 0.0 && degrees <= max) {
-            self.fail(
-                field,
-                format!("угол должен быть в (0, {max}]°, сейчас {degrees}"),
-            );
-        }
-    }
-
-    pub fn less(&mut self, lower: (&str, f32), upper: (&str, f32)) {
-        if lower.1 >= upper.1 {
-            self.fail(
-                upper.0,
-                format!("должно быть > {} ({} ≥ {})", lower.0, lower.1, upper.1),
-            );
-        }
-    }
-
-    pub fn ordered(&mut self, lower: (&str, f32), upper: (&str, f32)) {
-        if lower.1 > upper.1 {
-            self.fail(
-                upper.0,
-                format!("должно быть ≥ {} ({} > {})", lower.0, lower.1, upper.1),
-            );
-        }
-    }
-}
-
-trait Validate {
-    fn validate(&self, s: &mut Scope<'_>);
-}
-
-impl PlayerTuning {
+impl Validate for PlayerTuning {
     fn validate(&self, s: &mut Scope<'_>) {
         let b = &self.body;
         let mut sb = s.scope("body");
@@ -974,7 +873,20 @@ impl PlayerTuning {
             ("min_height", f.min_height),
         );
 
-        self.slide.validate(&mut s.scope("slide"), l);
+        let sd = &self.slide;
+        let mut ssd = s.scope("slide");
+        sd.validate(&mut ssd);
+        // Подкат начинается на бегу: порог не выше скорости бега, иначе бегом его не начать.
+        ssd.ordered(
+            ("min_entry_speed", sd.min_entry_speed),
+            ("locomotion.run_speed", l.run_speed),
+        );
+        // Выход может быть чуть медленнее приседа (Р53: выход 2,5 при приседе 2,9 — после подката
+        // тело разгоняется), но не медленнее медленного шага: иначе подкат «ползёт».
+        ssd.ordered(
+            ("locomotion.slow_walk_speed", l.slow_walk_speed),
+            ("exit_speed", sd.exit_speed),
+        );
 
         let st = &self.steps;
         let mut ss = s.scope("steps");
@@ -1021,8 +933,9 @@ impl PlayerTuning {
     }
 }
 
-impl SlideTuning {
-    fn validate(&self, s: &mut Scope<'_>, l: &LocomotionTuning) {
+/// Связи подката с передвижением проверяет `PlayerTuning`.
+impl Validate for SlideTuning {
+    fn validate(&self, s: &mut Scope<'_>) {
         s.positive("min_entry_speed", self.min_entry_speed);
         s.non_negative("boost", self.boost);
         s.positive("deceleration", self.deceleration);
@@ -1042,30 +955,19 @@ impl SlideTuning {
             ("slope_max_deg", self.slope_max_deg),
         );
         s.non_negative("cooldown", self.cooldown);
-        // Подкат начинается на бегу: порог не выше скорости бега, иначе бегом его не начать.
-        s.ordered(
-            ("min_entry_speed", self.min_entry_speed),
-            ("locomotion.run_speed", l.run_speed),
-        );
         s.ordered(
             ("min_entry_speed", self.min_entry_speed),
             ("max_entry_speed", self.max_entry_speed),
         );
-        // Подкат кончается медленнее, чем начинается. Выход может быть чуть медленнее приседа (Р53:
-        // выход 2,5 при приседе 2,9 — после подката тело разгоняется), но не медленнее медленного
-        // шага: иначе подкат «ползёт».
+        // Подкат кончается медленнее, чем начинается.
         s.less(
             ("exit_speed", self.exit_speed),
             ("min_entry_speed", self.min_entry_speed),
         );
-        s.ordered(
-            ("locomotion.slow_walk_speed", l.slow_walk_speed),
-            ("exit_speed", self.exit_speed),
-        );
     }
 }
 
-impl DirectionTuning {
+impl Validate for DirectionTuning {
     fn validate(&self, s: &mut Scope<'_>) {
         s.positive("blend_deg", self.blend_deg);
         let half = self.blend_deg * 0.5;
@@ -1196,7 +1098,7 @@ impl Validate for AwarenessTuning {
     }
 }
 
-impl PerceptionTuning {
+impl Validate for PerceptionTuning {
     fn validate(&self, s: &mut Scope<'_>) {
         if self.profiles.is_empty() {
             s.fail("profiles", "нужен хотя бы один профиль");
@@ -1229,7 +1131,7 @@ impl PerceptionTuning {
     }
 }
 
-impl NoiseTuning {
+impl Validate for NoiseTuning {
     fn validate(&self, s: &mut Scope<'_>) {
         s.scope("propagation")
             .unit("occlusion_factor", self.propagation.occlusion_factor);
@@ -1275,7 +1177,7 @@ impl NoiseTuning {
     }
 }
 
-impl GuardTuning {
+impl Validate for GuardTuning {
     fn validate(&self, s: &mut Scope<'_>) {
         if self.archetypes.is_empty() {
             s.fail("archetypes", "нужен хотя бы один архетип");
@@ -1304,7 +1206,7 @@ impl GuardTuning {
     }
 }
 
-impl AbilityTuning {
+impl Validate for AbilityTuning {
     fn validate(&self, s: &mut Scope<'_>) {
         let b = &self.blink;
         let mut sb = s.scope("blink");
@@ -1317,12 +1219,7 @@ impl AbilityTuning {
         sb.non_negative("ground_snap_distance", b.ground_snap_distance);
         sb.non_negative("climb_allowance", b.climb_allowance);
         sb.positive("backoff_step", b.backoff_step);
-        if b.travel_ease_power.is_nan() || b.travel_ease_power < 1.0 {
-            sb.fail(
-                "travel_ease_power",
-                format!("должно быть ≥ 1, сейчас {}", b.travel_ease_power),
-            );
-        }
+        sb.at_least("travel_ease_power", b.travel_ease_power, 1.0);
         sb.positive("max_rise", b.max_rise);
         sb.non_negative("max_air_rise", b.max_air_rise);
         sb.ordered(("max_air_rise", b.max_air_rise), ("max_rise", b.max_rise));
@@ -1380,12 +1277,11 @@ impl AbilityTuning {
         sm.positive("mid_duration", m.mid_duration);
         sm.positive("high_duration", m.high_duration);
         sm.positive("from_hang_duration", m.from_hang_duration);
-        if !(m.low_opening_duration_scale.is_finite() && m.low_opening_duration_scale >= 1.0) {
-            sm.fail(
-                "low_opening_duration_scale",
-                format!("должно быть ≥ 1, сейчас {}", m.low_opening_duration_scale),
-            );
-        }
+        sm.at_least(
+            "low_opening_duration_scale",
+            m.low_opening_duration_scale,
+            1.0,
+        );
         sm.non_negative("opening_width_margin", m.opening_width_margin);
         sm.positive("vault_min_speed", m.vault_min_speed);
         sm.unit("low_carry_momentum", m.low_carry_momentum);
@@ -1403,12 +1299,7 @@ impl AbilityTuning {
             ("max_height", m.max_height),
         );
         sm.open_unit("rise_fraction", m.rise_fraction);
-        if m.rise_ease_power.is_nan() || m.rise_ease_power < 1.0 {
-            sm.fail(
-                "rise_ease_power",
-                format!("должно быть ≥ 1, сейчас {}", m.rise_ease_power),
-            );
-        }
+        sm.at_least("rise_ease_power", m.rise_ease_power, 1.0);
         sm.non_negative("clearance", m.clearance);
         sm.non_negative("pitch_nod_deg", m.pitch_nod_deg);
         sm.unit("carry_momentum", m.carry_momentum);
@@ -1434,12 +1325,7 @@ impl AbilityTuning {
             ("engage_distance", t.engage_distance),
         );
         st.positive("snap_time", t.snap_time);
-        if t.snap_ease_power.is_nan() || t.snap_ease_power < 1.0 {
-            st.fail(
-                "snap_ease_power",
-                format!("должно быть ≥ 1, сейчас {}", t.snap_ease_power),
-            );
-        }
+        st.at_least("snap_ease_power", t.snap_ease_power, 1.0);
         st.positive("duration", t.duration);
         if t.allowed_states.is_empty() {
             st.fail(
@@ -1450,7 +1336,7 @@ impl AbilityTuning {
     }
 }
 
-impl SimulationTuning {
+impl Validate for SimulationTuning {
     fn validate(&self, s: &mut Scope<'_>) {
         let p = &self.perception;
         let mut sp = s.scope("perception");
