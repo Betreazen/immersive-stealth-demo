@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://main.tscn" id="1_main"]
+[ext_resource type="PackedScene" path="res://tests/support/stealth_stand.tscn" id="2_level"]
+
+[node name="StealthStandMain" instance=ExtResource("1_main")]
+level_scene = ExtResource("2_level")
