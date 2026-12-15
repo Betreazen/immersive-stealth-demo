@@ -7,24 +7,24 @@
 //! Слой Godot (`stealth_godot`) только переводит типы движка в типы ядра и обратно, а мир для
 //! перемещений предоставляет через трейт [`traversal::SpatialQuery`].
 
-pub mod awareness;
-pub mod config;
+pub mod ai;
+pub mod data;
 pub mod error;
-pub mod guard_brain;
-pub mod hearing;
-pub mod locomotion;
-pub mod noise;
-pub mod rng;
-pub mod scheduler;
-pub mod takedown;
-pub mod traversal;
-pub mod view_feel;
-pub mod vision;
+pub mod perception;
+pub mod player;
+pub mod util;
+
+// Старые пути сохранены реэкспортом; новые модули пишутся по новым путям (ADR-0005).
+pub use ai::guard_brain;
+pub use data::config;
+pub use perception::{awareness, hearing, noise, vision};
+pub use player::{locomotion, takedown, traversal, view_feel};
+pub use util::{rng, scheduler};
 
 #[cfg(test)]
 mod golden;
 #[cfg(test)]
-mod test_support;
+use util::test_support;
 
 pub use config::GameTuning;
 pub use error::{ConfigError, ConfigResult};
