@@ -1,10 +1,31 @@
-"""Метрики цвета и фактуры наших текстур. Определения — docs/superpowers/plans/2026-12-15-facade-kit-v2.md §1.2.
+"""Метрики цвета и фактуры наших текстур. Цели — docs/superpowers/plans/2026-12-15-facade-kit-v2.md §1.2.
 
 Чистые функции на numpy, без bpy: их гоняют тесты и art_check.py.
+
+Метод спектра (в нём сняты коридоры наклона и долей в art_targets.json):
+1. Текстура пересэмплирована к 512 тексель/м билинейно (resample_to_density), канал — L* из Lab.
+2. Окно — квадрат WINDOW_PX × WINDOW_PX из верхнего левого угла (у текстуры меньше — квадрат её
+   размера). Одно окно, без усреднения: у тайла 4 м (2048 px) это его верхний левый метр.
+3. Вычесть среднее, умножить на окно Ханна по обеим осям, 2D БПФ, мощность — квадрат модуля.
+4. Кольцо r — целая часть радиуса частоты в циклах на окно; длина волны кольца — 512 / r текселей.
+   Берётся средняя мощность кольца, а не сумма.
+5. Наклон — прямая МНК в осях log(средняя мощность) от log(r) по кольцам RING_MIN..RING_MAX.
+6. Доля полосы — сумма средних мощностей её колец, делённая на ту же сумму по RING_MIN..RING_MAX.
+
+Ориентир на наборе калибровки (тест test_spectrum_matches_calibration_set): медианы наклона ≈ −1,9,
+крупного мазка ≈ 0,24, мелкого шума ≈ 0,09.
 """
 import numpy as np
 
-BANDS_PX = ((2, 8), (8, 32), (32, 128), (128, 512))  # длины волн в текселях, полосы [lo; hi)
+WINDOW_PX = 512  # сторона окна спектра, тексели при 512 тексель/м — 1 м
+# Кольца в циклах на WINDOW_PX. 0 — среднее, 1 — период самого окна; 256 и дальше — Найквист и углы.
+RING_MIN, RING_MAX = 2, 255
+# Полосы — включительные диапазоны колец, без пересечений, покрывают RING_MIN..RING_MAX. Имя — длины
+# волн в текселях (ключи big_band/fine_band в art_targets.json); окно 512 срезает их до фактических:
+BANDS_RING = {"128-512": (2, 4),     # крупный мазок: 256, 171, 128 тексел. (0,25–0,5 м)
+              "32-128": (5, 16),     # 102–32 текселя
+              "8-32": (17, 64),      # 30–8 текселей (кладка кирпича)
+              "2-8": (65, 255)}      # мелкий шум: длина волны строго меньше 8 текселей (4–16 мм)
 _M = np.array([[0.4124564, 0.3575761, 0.1804375],
                [0.2126729, 0.7151522, 0.0721750],
                [0.0193339, 0.1191920, 0.9503041]])
@@ -35,73 +56,43 @@ def color_stats(rgb: np.ndarray, alpha: np.ndarray | None = None) -> dict:
             "contrast": float(np.percentile(L, 95) - np.percentile(L, 5))}
 
 
-def radial_spectrum(L: np.ndarray) -> np.ndarray:
-    """Радиальный спектр мощности квадрата n × n: средняя мощность кольца k периодов на кадр (k = 0..)."""
-    n = min(L.shape)
-    L = np.asarray(L[:n, :n], np.float64)
-    P = np.abs(np.fft.fft2(L - L.mean())) ** 2
-    k = np.rint(np.hypot(np.fft.fftfreq(n)[:, None], np.fft.fftfreq(n)[None, :]) * n).astype(int).ravel()
-    return np.bincount(k, P.ravel()) / np.maximum(np.bincount(k), 1)
-
-
 def spectrum_stats(L: np.ndarray) -> dict:
-    """Наклон и доли полос радиального спектра мощности (берётся левый верхний квадрат n × n).
-
-    Кольцо k (k = rint(|f| · n)) имеет длину волны n / k текселей. Доля полосы — сумма средних
-    мощностей её колец [lo; hi), делённая на ту же сумму по длинам волн [2; 512]. Средняя по
-    кольцу, а не сумма: так доли согласованы с целями наклона (шум с наклоном −2,0…−2,5 на тайле
-    4 м даёт крупный мазок ≈ 0,57–0,59 и мелкий шум ≤ 0,011, как в целях §1.2), а калибровка
-    на наборе F даёт его известные числа.
-    Наклон — прямая в лог-лог по кольцам 2..n/4."""
-    radial = radial_spectrum(L)
-    n = min(L.shape)
-    ks = np.arange(radial.size)
-    wl = np.where(ks > 0, n / np.maximum(ks, 1), np.inf)
-    lo_all, hi_all = BANDS_PX[0][0], BANDS_PX[-1][1]
-    total = radial[(wl >= lo_all) & (wl <= hi_all)].sum()
+    """Наклон и доли полос радиального спектра мощности L* (метод — в шапке модуля)."""
+    n = min(WINDOW_PX, *L.shape)
+    x = np.asarray(L[:n, :n], np.float64)
+    hann = np.hanning(n)
+    P = np.abs(np.fft.fft2((x - x.mean()) * np.outer(hann, hann))) ** 2
+    f = np.fft.fftfreq(n) * n
+    ring = np.hypot(f[:, None], f[None, :]).astype(int).ravel()  # целая часть радиуса
+    mean = np.bincount(ring, P.ravel()) / np.maximum(np.bincount(ring), 1)
+    r = np.arange(mean.size) * WINDOW_PX / n  # кольцо в циклах на WINDOW_PX (окно меньше 512 — дробное)
+    use = (r >= RING_MIN) & (r < RING_MAX + 1)
+    total = mean[use].sum()
     if total <= 0:
-        raise ValueError("нет энергии на длинах волн 2–512: плоская картинка")
-    bands = {}
-    for lo, hi in BANDS_PX:
-        bands["%d-%d" % (lo, hi)] = float(radial[(wl >= lo) & (wl < hi)].sum() / total)
-    ok = (ks >= 2) & (ks <= n // 4)
-    slope = float(np.polyfit(np.log(ks[ok]), np.log(radial[ok] + 1e-12), 1)[0])
+        raise ValueError("нет энергии в кольцах %d–%d: плоская картинка" % (RING_MIN, RING_MAX))
+    bands = {name: float(mean[(r >= lo) & (r < hi + 1)].sum() / total) for name, (lo, hi) in BANDS_RING.items()}
+    slope = float(np.polyfit(np.log(r[use]), np.log(mean[use] + 1e-12), 1)[0])
     return {"slope": slope, "bands": bands}
 
 
-def _fft_resize_axis(a: np.ndarray, m: int, axis: int) -> np.ndarray:
-    """Спектральный ресэмплинг одной оси до m отсчётов (тайл считается периодическим)."""
+def _linear_axis(a: np.ndarray, m: int, axis: int) -> np.ndarray:
+    """Линейная интерполяция одной оси до m отсчётов; крайние отсчёты совпадают с исходными."""
     n = a.shape[axis]
     if m == n:
         return a
-    F = np.fft.fft(a, axis=axis)
-    keep = min(n, m)
-    lo, hi = (keep + 1) // 2, keep // 2  # положительные (вместе с нулевой) и отрицательные частоты
-    shape = list(a.shape)
-    shape[axis] = m
-    out = np.zeros(shape, np.complex128)
-    src_pos = [slice(None)] * a.ndim
-    dst_pos = [slice(None)] * a.ndim
-    src_pos[axis] = dst_pos[axis] = slice(0, lo)
-    out[tuple(dst_pos)] = F[tuple(src_pos)]
-    if hi:
-        src_pos[axis] = slice(n - hi, n)
-        dst_pos[axis] = slice(m - hi, m)
-        out[tuple(dst_pos)] = F[tuple(src_pos)]
-    return np.real(np.fft.ifft(out, axis=axis)) * (m / n)
+    x = np.linspace(0.0, n - 1, m)
+    i0 = np.minimum(x.astype(int), n - 2)
+    w = (x - i0).reshape((-1,) + (1,) * (a.ndim - axis - 1))
+    return np.take(a, i0, axis) * (1 - w) + np.take(a, i0 + 1, axis) * w
 
 
 def resample_to_density(rgb: np.ndarray, px_per_m_src: float, px_per_m_dst: float = 512) -> np.ndarray:
-    """Привести тайл [h, w, c] к плотности px_per_m_dst спектрально: полосы ниже новой частоты
-    Найквиста сохраняются без ослабления, выше — отбрасываются (без наложения частот). Работает
-    в обе стороны. Новый размер должен быть целым, иначе ValueError. Результат обрезан в 0..1."""
+    """Привести картинку [h, w, c] к плотности px_per_m_dst билинейно, без предфильтра: новый
+    размер — round(h · dst / src), узлы — x = i · (h − 1) / (m − 1), как scipy.ndimage.zoom(order=1)."""
     if px_per_m_src == px_per_m_dst:
         return rgb
     h, w = rgb.shape[:2]
-    mh, mw = h * px_per_m_dst / px_per_m_src, w * px_per_m_dst / px_per_m_src
-    if abs(mh - round(mh)) > 1e-6 or abs(mw - round(mw)) > 1e-6:
-        raise ValueError("нецелый размер после ресэмплинга %.2f × %.2f: подготовьте текстуру с кратной плотностью"
-                         % (mw, mh))
-    out = _fft_resize_axis(np.asarray(rgb, np.float64), int(round(mh)), 0)
-    out = _fft_resize_axis(out, int(round(mw)), 1)
-    return np.clip(out, 0.0, 1.0).astype(np.float32)
+    out = np.asarray(rgb, np.float64)
+    for axis, size in ((0, h), (1, w)):
+        out = _linear_axis(out, max(2, round(size * px_per_m_dst / px_per_m_src)), axis)
+    return out.astype(np.float32)
