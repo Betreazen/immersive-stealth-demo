@@ -1,0 +1,12 @@
+# Каркас миссии (полная схема — М17). Цели «устранить» и «забрать книгу» появятся вместе с
+# расстановкой (А9): им нужны id цели и предмета.
+id = "harbor_main"
+title = "MISSION_HARBOR_TITLE"
+triggers = []
+
+[[objectives]]
+id = "extract"
+kind = "reach"
+required = true
+requires = []
+area = "extraction"

@@ -1,0 +1,7 @@
+# Заглушка до задачи А10: коридоры М1–М25 впишутся из docs/levels/harbor_metrics.md §3.
+# Параметры изовистов — по методу изовистов: лучи по кругу, дальность 20 м.
+isovist_step = 0.5
+isovist_range = 20.0
+isovist_fov_deg = 360.0
+probe_points = 8
+corridors = []

@@ -1,0 +1,13 @@
+# Заглушка до задачи А9 (расстановка). Загрузчику нужны все файлы папки сразу.
+guards = []
+bells = []
+search_points = []
+conversations = []
+checkpoints = []
+pickups = []
+keys = []
+safes = []
+refuges = []
+hazards = []
+masking_sources = []
+hide_spots = []
