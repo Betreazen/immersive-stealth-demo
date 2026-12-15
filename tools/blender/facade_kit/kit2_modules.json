@@ -1,0 +1,116 @@
+{
+  "_doc": [
+    "Реестр модулей набора фасадов v2 (данные, не код). Узел в GLB — KF_<id>. builder — имя функции в kit_lib/v2_openings.py (BUILDERS), budget — ключ kit2_params.json -> budgets.",
+    "openings: w x h — проём в свету (план §3.2); у арочных h — до пяты арки, rise — стрела над ней (полная высота h + rise). mount: wall | roof | ground, reveal: lining (откос строит вставка, облицовка trim-листа) | wall (откос строит FacadeSurfaceBuilder в материале стены).",
+    "surrounds — обрамления, которые подходят вставке (имена семейств); проверка test_kit2 сверяет, что для каждой вставки они собраны её размера.",
+    "Новый размер проёма — одна строка в openings и строки обрамлений его ширины."
+  ],
+
+  "openings": [
+    {"id": "door_panel_1.4x2.4",          "builder": "door_panel",      "budget": "door",     "w": 1.4, "h": 2.4, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "surround_stone"]},
+    {"id": "door_plank_1.2x2.2",          "builder": "door_plank",      "budget": "door",     "w": 1.2, "h": 2.2, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "surround_stone"]},
+    {"id": "door_double_2.0x2.4",         "builder": "door_double",     "budget": "door",     "w": 2.0, "h": 2.4, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "surround_stone"]},
+    {"id": "door_balcony_1.2x2.4",        "builder": "door_balcony",    "budget": "door",     "w": 1.2, "h": 2.4, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "surround_stone"]},
+    {"id": "gate_open_3.0x3.0",           "builder": "gate_open",       "budget": "door",     "w": 3.0, "h": 3.0, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "surround_stone"]},
+    {"id": "cart_door_3.0x2.7",           "builder": "cart_door",       "budget": "door",     "w": 3.0, "h": 2.7, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "surround_stone"]},
+    {"id": "loading_2.2x2.2",             "builder": "loading",         "budget": "door",     "w": 2.2, "h": 2.2, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "surround_stone"]},
+
+    {"id": "window_sash_1.1x2.1",         "builder": "window_sash",     "budget": "window",   "w": 1.1, "h": 2.1, "mount": "wall",   "reveal": "lining", "panes": [2, 2],
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "sill_stone", "surround_stone", "keystone"]},
+    {"id": "window_tall_1.2x3.0",         "builder": "window_sash",     "budget": "window",   "w": 1.2, "h": 3.0, "mount": "wall",   "reveal": "lining", "panes": [2, 3],
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "sill_stone", "surround_stone", "keystone"]},
+    {"id": "window_full_1.1x1.9",         "builder": "window_sash",     "budget": "window",   "w": 1.1, "h": 1.9, "mount": "wall",   "reveal": "lining", "open": true,
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "sill_stone", "surround_stone"]},
+    {"id": "window_full_glazed_1.1x1.9",  "builder": "window_sash",     "budget": "window",   "w": 1.1, "h": 1.9, "mount": "wall",   "reveal": "lining", "panes": [2, 2],
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "sill_stone", "surround_stone"]},
+    {"id": "window_tenement_0.9x1.6",     "builder": "window_sash",     "budget": "window",   "w": 0.9, "h": 1.6, "mount": "wall",   "reveal": "lining", "panes": [2, 1],
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "sill_stone", "surround_stone"]},
+    {"id": "window_arched_1.3x2.0",       "builder": "window_arched",   "budget": "window",   "w": 1.3, "h": 2.0, "mount": "wall",   "reveal": "lining", "rise": 0.26,
+     "surrounds": ["lintel_brick_arch", "sill_stone"]},
+    {"id": "window_low_0.9x1.3",          "builder": "window_casement", "budget": "window",   "w": 0.9, "h": 1.3, "mount": "wall",   "reveal": "lining", "open": true,
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "sill_stone", "surround_stone"]},
+    {"id": "window_low_glazed_0.9x1.3",   "builder": "window_casement", "budget": "window",   "w": 0.9, "h": 1.3, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "sill_stone", "surround_stone"]},
+    {"id": "louvre_1.2x2.4",              "builder": "louvre",          "budget": "window",   "w": 1.2, "h": 2.4, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "surround_stone"]},
+    {"id": "louvre_open_1.2x2.4",         "builder": "louvre",          "budget": "window",   "w": 1.2, "h": 2.4, "mount": "wall",   "reveal": "lining", "open": true,
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "hood_mould", "surround_stone"]},
+
+    {"id": "crawl_grate_0.9x1.4",         "builder": "crawl_grate",     "budget": "door",     "w": 0.9, "h": 1.4, "mount": "wall",   "reveal": "lining",
+     "surrounds": ["lintel_stone", "lintel_brick_arch", "surround_stone"]},
+    {"id": "hatch_frame_1.0x1.0",         "builder": "hatch_frame",     "budget": "door",     "w": 1.0, "h": 1.0, "mount": "roof",   "reveal": "lining",
+     "surrounds": []},
+    {"id": "hatch_street_1.0x1.0",        "builder": "hatch_frame",     "budget": "door",     "w": 1.0, "h": 1.0, "mount": "ground", "reveal": "lining",
+     "surrounds": []},
+    {"id": "arcade_arch_3.0x3.5",         "builder": "arcade_arch",     "budget": "surround", "w": 3.0, "h": 2.0, "mount": "wall",   "reveal": "lining", "rise": 1.5,
+     "surrounds": []}
+  ],
+
+  "surrounds": [
+    {"id": "lintel_stone_0.9", "builder": "lintel_stone", "budget": "surround", "w": 0.9},
+    {"id": "lintel_stone_1.1", "builder": "lintel_stone", "budget": "surround", "w": 1.1},
+    {"id": "lintel_stone_1.2", "builder": "lintel_stone", "budget": "surround", "w": 1.2},
+    {"id": "lintel_stone_1.3", "builder": "lintel_stone", "budget": "surround", "w": 1.3},
+    {"id": "lintel_stone_1.4", "builder": "lintel_stone", "budget": "surround", "w": 1.4},
+    {"id": "lintel_stone_2.0", "builder": "lintel_stone", "budget": "surround", "w": 2.0},
+    {"id": "lintel_stone_2.2", "builder": "lintel_stone", "budget": "surround", "w": 2.2},
+    {"id": "lintel_stone_3.0", "builder": "lintel_stone", "budget": "surround", "w": 3.0},
+
+    {"id": "lintel_brick_arch_0.9", "builder": "lintel_brick_arch", "budget": "surround", "w": 0.9},
+    {"id": "lintel_brick_arch_1.1", "builder": "lintel_brick_arch", "budget": "surround", "w": 1.1},
+    {"id": "lintel_brick_arch_1.2", "builder": "lintel_brick_arch", "budget": "surround", "w": 1.2},
+    {"id": "lintel_brick_arch_1.3", "builder": "lintel_brick_arch", "budget": "surround", "w": 1.3},
+    {"id": "lintel_brick_arch_1.4", "builder": "lintel_brick_arch", "budget": "surround", "w": 1.4},
+    {"id": "lintel_brick_arch_2.0", "builder": "lintel_brick_arch", "budget": "surround", "w": 2.0},
+    {"id": "lintel_brick_arch_2.2", "builder": "lintel_brick_arch", "budget": "surround", "w": 2.2},
+    {"id": "lintel_brick_arch_3.0", "builder": "lintel_brick_arch", "budget": "surround", "w": 3.0},
+
+    {"id": "hood_mould_0.9", "builder": "hood_mould", "budget": "surround", "w": 0.9},
+    {"id": "hood_mould_1.1", "builder": "hood_mould", "budget": "surround", "w": 1.1},
+    {"id": "hood_mould_1.2", "builder": "hood_mould", "budget": "surround", "w": 1.2},
+    {"id": "hood_mould_1.4", "builder": "hood_mould", "budget": "surround", "w": 1.4},
+    {"id": "hood_mould_2.0", "builder": "hood_mould", "budget": "surround", "w": 2.0},
+
+    {"id": "sill_stone_0.9", "builder": "sill_stone", "budget": "surround", "w": 0.9},
+    {"id": "sill_stone_1.1", "builder": "sill_stone", "budget": "surround", "w": 1.1},
+    {"id": "sill_stone_1.2", "builder": "sill_stone", "budget": "surround", "w": 1.2},
+    {"id": "sill_stone_1.3", "builder": "sill_stone", "budget": "surround", "w": 1.3},
+
+    {"id": "surround_stone_0.9x1.3", "builder": "surround_stone", "budget": "surround", "w": 0.9, "h": 1.3},
+    {"id": "surround_stone_0.9x1.4", "builder": "surround_stone", "budget": "surround", "w": 0.9, "h": 1.4},
+    {"id": "surround_stone_0.9x1.6", "builder": "surround_stone", "budget": "surround", "w": 0.9, "h": 1.6},
+    {"id": "surround_stone_1.1x1.9", "builder": "surround_stone", "budget": "surround", "w": 1.1, "h": 1.9},
+    {"id": "surround_stone_1.1x2.1", "builder": "surround_stone", "budget": "surround", "w": 1.1, "h": 2.1},
+    {"id": "surround_stone_1.2x2.2", "builder": "surround_stone", "budget": "surround", "w": 1.2, "h": 2.2},
+    {"id": "surround_stone_1.2x2.4", "builder": "surround_stone", "budget": "surround", "w": 1.2, "h": 2.4},
+    {"id": "surround_stone_1.2x3.0", "builder": "surround_stone", "budget": "surround", "w": 1.2, "h": 3.0},
+    {"id": "surround_stone_1.4x2.4", "builder": "surround_stone", "budget": "surround", "w": 1.4, "h": 2.4},
+    {"id": "surround_stone_2.0x2.4", "builder": "surround_stone", "budget": "surround", "w": 2.0, "h": 2.4},
+    {"id": "surround_stone_2.2x2.2", "builder": "surround_stone", "budget": "surround", "w": 2.2, "h": 2.2},
+    {"id": "surround_stone_3.0x2.7", "builder": "surround_stone", "budget": "surround", "w": 3.0, "h": 2.7},
+    {"id": "surround_stone_3.0x3.0", "builder": "surround_stone", "budget": "surround", "w": 3.0, "h": 3.0},
+
+    {"id": "keystone", "builder": "keystone", "budget": "surround"}
+  ],
+
+  "level_openings": {
+    "_doc": "Проёмы данных уровня, которые каталог обязан покрыть (план §10, п. 3; harbor_interiors.md). Ширина x высота, допуск 0,02. Полную сверку с данными уровня делает Ф12.",
+    "sizes": [
+      {"what": "ворота со створками",       "w": 3.0, "h": 2.7},
+      {"what": "погрузочный проём и арка-проезд (проём без створок)", "w": 3.0, "h": 3.0},
+      {"what": "проём на галерею",          "w": 2.2, "h": 2.2},
+      {"what": "лаз (сток, угольный)",      "w": 0.9, "h": 1.4},
+      {"what": "окно-лаз",                  "w": 0.9, "h": 1.3},
+      {"what": "окно в рост",               "w": 1.1, "h": 1.9},
+      {"what": "двустворчатая дверь",       "w": 2.0, "h": 2.4},
+      {"what": "люк в кровле и в мостовой", "w": 1.0, "h": 1.0}
+    ]
+  }
+}
