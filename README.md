@@ -194,7 +194,7 @@ docs/                     архитектура, ADR, уровни, иссле�
 Источник, автор, ссылка и лицензия каждой группы записаны в `PROVENANCE.toml` в папке группы
 (рядом — `LICENSE.txt` от автора). Один `PROVENANCE.toml` действует на все файлы своей папки и
 вложенных. Разрешённые лицензии: CC0-1.0, CC-BY-4.0, MIT, OFL-1.1, свои ассеты
-(`proprietary-own`) и генерация Higgsfield (`higgsfield-terms`).
+(`proprietary-own`) генерация Higgsfield (`higgsfield-terms`) и синтез речи ElevenLabs (`elevenlabs-terms`).
 
 `tools/check_provenance.sh` проверяет, что у каждого файла ассетов есть `PROVENANCE.toml`, что в
 нём заполнены обязательные поля и что лицензия из разрешённого списка. Проверка входит в

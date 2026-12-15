@@ -18,8 +18,8 @@
 set -euo pipefail
 
 # Разрешённые лицензии. "proprietary-own" — сделано в проекте; "higgsfield-terms" —
-# ИИ-генерация Higgsfield по условиям сервиса. Новую лицензию добавлять только по решению.
-ALLOWED_LICENSES=(CC0-1.0 CC-BY-4.0 MIT OFL-1.1 proprietary-own higgsfield-terms)
+# ИИ-генерация Higgsfield по условиям сервиса. Новую лицензию добавлять только по решению. "elevenlabs-terms" — синтез речи ElevenLabs по условиям тарифа владельца (П21, П26).
+ALLOWED_LICENSES=(CC0-1.0 CC-BY-4.0 MIT OFL-1.1 proprietary-own higgsfield-terms elevenlabs-terms)
 REQUIRED_FIELDS=(source license date ai_generated)
 AI_FIELDS=(tool disclosure)
 
