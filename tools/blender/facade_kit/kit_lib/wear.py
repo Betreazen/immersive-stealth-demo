@@ -10,14 +10,10 @@ import os
 
 import numpy as np
 
-from kit_lib import noise
+from kit_lib import decal_shapes, noise
+from kit_lib.fields import aniso_noise, blur, lab_color, noise_rect, normal_from_height, smoothstep
 
 KIT2_PARAMS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "kit2_params.json"))
-
-_M = np.array([[0.4124564, 0.3575761, 0.1804375],
-               [0.2126729, 0.7151522, 0.0721750],
-               [0.0193339, 0.1191920, 0.9503041]])  # sRGB → XYZ, как в tools/art/art_metrics.py
-_WHITE = np.array([0.95047, 1.0, 1.08883])
 
 
 class Params:
@@ -27,10 +23,11 @@ class Params:
         self._d, self._path = data, path
 
     def __getitem__(self, key: str):
+        path = "%s.%s" % (self._path, key) if self._path else key
         if key not in self._d:
-            raise KeyError("нет поля %s.%s в kit2_params.json" % (self._path, key))
+            raise KeyError("нет поля %s в kit2_params.json" % path)
         v = self._d[key]
-        return Params(v, "%s.%s" % (self._path, key)) if isinstance(v, dict) else v
+        return Params(v, path) if isinstance(v, dict) else v
 
     def items(self):
         return [(k, self[k]) for k in self._d if not k.startswith("_")]
@@ -39,73 +36,6 @@ class Params:
 def load_wear_params(path: str = KIT2_PARAMS) -> Params:
     with open(path, encoding="utf-8") as f:
         return Params(json.load(f), "")["wear"]
-
-
-# --- общие функции -----------------------------------------------------------------------------
-
-def smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
-    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-
-
-def lab_to_srgb(L: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """CIE Lab (D65) → sRGB 0..1, обратное к art_metrics.srgb_to_lab; вне охвата — обрезка."""
-    fy = (np.asarray(L) + 16.0) / 116.0
-    f = np.stack([fy + np.asarray(a) / 500.0, fy, fy - np.asarray(b) / 200.0], axis=-1)
-    d = 6.0 / 29.0
-    xyz = np.where(f > d, f ** 3, 3 * d * d * (f - 4.0 / 29.0)) * _WHITE
-    lin = np.clip(xyz @ np.linalg.inv(_M).T, 0.0, 1.0)
-    return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
-
-
-def lab_color(L: np.ndarray, chroma: float, hue_deg: float) -> np.ndarray:
-    """Поле светлоты L* постоянного цвета (насыщенность, оттенок) → sRGB."""
-    h = math.radians(hue_deg)
-    return lab_to_srgb(L, np.full_like(L, chroma * math.cos(h)), np.full_like(L, chroma * math.sin(h)))
-
-
-def aniso_noise(n: int, px_per_m: float, x_m, y_m, seed: int) -> np.ndarray:
-    """Бесшовный шум, вытянутый по осям: длины волн по X в [x_m], по Y — в [y_m] метров. СКО 1."""
-    rng = np.random.default_rng(seed)
-    f = np.fft.fftfreq(n)
-    wl = np.where(f != 0, 1.0 / np.maximum(np.abs(f), 1e-12), np.inf) / px_per_m
-    in_x = (wl >= x_m[0]) & (wl <= x_m[1])
-    in_y = (wl >= y_m[0]) & (wl <= y_m[1])
-    amp = (in_y[:, None] & in_x[None, :]).astype(float)
-    img = np.real(np.fft.ifft2(amp * np.exp(2j * np.pi * rng.random((n, n)))))
-    return (img - img.mean()) / (img.std() + 1e-12)
-
-
-def normal_from_height(h: np.ndarray, strength: float, wrap: bool) -> np.ndarray:
-    """Карта нормалей (OpenGL, +Y вверх по картинке) из высоты; wrap — бесшовно по краям."""
-    if wrap:
-        dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5
-        dy = (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 0.5  # строка выше — «вверх»
-    else:
-        gy, dx = np.gradient(h)
-        dy = -gy
-    n = np.stack([-strength * dx, -strength * dy, np.ones_like(h)], axis=-1)
-    n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    return n * 0.5 + 0.5
-
-
-def blur(img: np.ndarray, sigma: float) -> np.ndarray:
-    """Гауссово размытие через FFT, с заворотом краёв (у декалей формы до краёв не доходят)."""
-    fy = np.fft.fftfreq(img.shape[0])[:, None]
-    fx = np.fft.fftfreq(img.shape[1])[None, :]
-    g = np.exp(-2.0 * (np.pi * sigma) ** 2 * (fx * fx + fy * fy))
-    return np.real(np.fft.ifft2(np.fft.fft2(img) * g))
-
-
-def upsample_wrap(img: np.ndarray, k: int) -> np.ndarray:
-    """Билинейное увеличение в k раз с заворотом краёв (так фильтрует повторяющуюся текстуру)."""
-    for axis in (0, 1):
-        n = img.shape[axis]
-        x = (np.arange(n * k) + 0.5) / k - 0.5
-        i0 = np.floor(x).astype(int)
-        t = (x - i0).reshape([-1 if a == axis else 1 for a in range(img.ndim)])
-        img = np.take(img, i0 % n, axis=axis) * (1 - t) + np.take(img, (i0 + 1) % n, axis=axis) * t
-    return img
 
 
 # --- карта крупной вариации --------------------------------------------------------------------
@@ -150,7 +80,7 @@ def _res_path(rel: str) -> str:
     return "res://" + rel[len("game/"):]
 
 
-def _rects(D: Params) -> list:
+def decal_rects(D: Params) -> list:
     """[(имя, [x, y, w, h], параметры декали)]: размер — round(size_m × px_per_m) от at_px.
     Падает, если прямоугольник вне атласа или пересекает другой."""
     ppm, size = D["px_per_m"], D["atlas_px"]
@@ -176,7 +106,7 @@ def decal_layout(W: Params) -> dict:
             "atlas_px": D["atlas_px"], "orm_px": D["orm_px"], "px_per_m": D["px_per_m"], "pad_px": D["pad_px"],
             "textures": {ch: _res_path("%s/%s" % (W["out_dir"], D[ch + "_file"])) for ch in ("albedo", "normal", "orm")},
             "decals": {name: {"kind": it["kind"], "rect_px": rect, "size_m": list(it["size_m"])}
-                       for name, rect, it in _rects(D)}}
+                       for name, rect, it in decal_rects(D)}}
 
 
 def _edge_window(h: int, w: int, px: float) -> np.ndarray:
@@ -187,43 +117,40 @@ def _edge_window(h: int, w: int, px: float) -> np.ndarray:
     return ramp(h)[:, None] * ramp(w)[None, :]
 
 
+def _mottled(C: Params, shape: tuple, ppm: float, band_m, seed: int) -> np.ndarray:
+    """Цвет C (L*, насыщенность, оттенок) с пятнистой светлотой L_std."""
+    return lab_color(C["L"] + C["L_std"] * noise_rect(*shape, ppm, band_m, seed), C["chroma"], C["hue_deg"])
+
+
 def _decal_cell(h: int, w: int, it: Params, K: Params, D: Params) -> tuple:
     """(RGBA, нормали, ORM) одной декали [h, w] с пустой рамкой pad_px."""
-    from kit_lib import decal_shapes  # decal_shapes сама берёт отсюда общие функции
     pad, ppm, seed = D["pad_px"], D["px_per_m"], it["seed"]
-    ih, iw = h - 2 * pad, w - 2 * pad
-    shape, height, rim = decal_shapes.SHAPES[it["kind"]](ih, iw, K, ppm, seed)
-    win = _edge_window(ih, iw, D["edge_px"])
-    alpha = np.clip(shape, 0.0, 1.0) * win * K["alpha_max"]
-    C = K["color"]
-    rgb = lab_color(C["L"] + C["L_std"] * decal_shapes.noise_rect(ih, iw, ppm, K["mottle_m"], seed + 7),
-                    C["chroma"], C["hue_deg"])
-    if rim.max() > 0.0:
-        R = K["rim_color"]
-        rim_rgb = lab_color(R["L"] + R["L_std"] * decal_shapes.noise_rect(ih, iw, ppm, K["mottle_m"], seed + 8),
-                            R["chroma"], R["hue_deg"])
-        rgb = rgb + (rim_rgb - rgb) * rim[..., None]
-    nrm = normal_from_height(height * win, K["normal_strength"], wrap=False)
-    orm = np.stack([1.0 - (1.0 - K["ao"]) * np.clip(shape, 0, 1) * win,
-                    np.full((ih, iw), K["roughness"]), np.zeros((ih, iw))], axis=-1)
+    inner = (h - 2 * pad, w - 2 * pad)
+    shape, height, rim = decal_shapes.SHAPES[it["kind"]](*inner, K, ppm, seed)
+    shape = np.clip(shape, 0.0, 1.0) * _edge_window(*inner, D["edge_px"])
+    rgb = _mottled(K["color"], inner, ppm, K["mottle_m"], seed + 7)  # +7, +8 — свои потоки шума декали
+    if rim is not None:  # у вида с кромкой поле rim_color обязательно
+        rgb = rgb + (_mottled(K["rim_color"], inner, ppm, K["mottle_m"], seed + 8) - rgb) * rim[..., None]
+    nrm = normal_from_height(height * _edge_window(*inner, D["edge_px"]), K["normal_strength"], wrap=False)
+    orm = np.stack([1.0 - (1.0 - K["ao"]) * shape, np.full(inner, K["roughness"]), np.zeros(inner)], axis=-1)
     edge = ((pad, pad), (pad, pad), (0, 0))
-    rgba = np.concatenate([np.pad(rgb, edge, mode="edge"), np.pad(alpha, pad)[..., None]], axis=-1)
+    rgba = np.concatenate([np.pad(rgb, edge, mode="edge"), np.pad(shape * K["alpha_max"], pad)[..., None]], axis=-1)
     return rgba, np.pad(nrm, edge, mode="edge"), np.pad(orm, edge, mode="edge")
 
 
 def decal_atlas(D: Params) -> tuple:
     """(цвет RGBA [atlas, atlas, 4], нормали [atlas, atlas, 3], ORM [orm, orm, 3]). Альфа прямая;
-    RGB заполнен и под прозрачной частью декали (нет тёмной каймы в мипах)."""
+    RGB заполнен и под прозрачной частью декали, фон вне декалей — их средний цвет (нет каймы в мипах)."""
     size = D["atlas_px"]
     k = size // D["orm_px"]
     if k * D["orm_px"] != size:
-        raise ValueError("orm_px должно делить atlas_px нацело")
+        raise ValueError("wear.decals.orm_px должно делить atlas_px нацело")
+    cells = [(rect, _decal_cell(rect[3], rect[2], it, D["kinds"][it["kind"]], D)) for _, rect, it in decal_rects(D)]
     albedo = np.zeros((size, size, 4))
-    albedo[..., :3] = 0.5
+    albedo[..., :3] = np.mean([c[0][..., :3].reshape(-1, 3).mean(0) for _, c in cells], axis=0)
     nrm = np.zeros((size, size, 3)) + (0.5, 0.5, 1.0)
     orm = np.zeros((size, size, 3)) + (1.0, 1.0, 0.0)
-    for _, (x, y, w, h), it in _rects(D):
-        cell = _decal_cell(h, w, it, D["kinds"][it["kind"]], D)
+    for (x, y, w, h), cell in cells:
         for dst, src in zip((albedo, nrm, orm), cell):
             dst[y:y + h, x:x + w] = src
     orm = orm.reshape(size // k, k, size // k, k, 3).mean(axis=(1, 3))
@@ -232,7 +159,7 @@ def decal_atlas(D: Params) -> tuple:
 
 # --- запись файлов ------------------------------------------------------------------------------
 
-def save_image(arr: np.ndarray, path: str, fmt: str, quality: int = 0) -> None:
+def save_image(arr: np.ndarray, path: str, fmt: str, quality: int | None = None) -> None:
     """Картинка [h, w, 3|4] 0..1 (строки сверху) → PNG/JPEG через Blender, без преобразования цвета
     и без домножения на альфу (CHANNEL_PACKED: RGB под прозрачной альфой сохраняется)."""
     import bpy  # только в Blender; функции выше от него не зависят
@@ -246,12 +173,21 @@ def save_image(arr: np.ndarray, path: str, fmt: str, quality: int = 0) -> None:
         img.pixels.foreach_set(rgba[::-1].ravel())
         img.filepath_raw = path
         img.file_format = fmt
-        if quality:
-            img.save(filepath=path, quality=quality)
-        else:
+        if quality is None:
             img.save(filepath=path)
+        else:
+            img.save(filepath=path, quality=quality)
     finally:
         bpy.data.images.remove(img)
+
+
+def _write_json(path: str, data: dict, indent=None) -> None:
+    """Через временный файл: при падении посреди записи старый файл остаётся целым."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, ensure_ascii=False, indent=indent)
+        f.write("\n")
+    os.replace(path + ".tmp", path)
 
 
 def _check_copy(arr: np.ndarray, root: str, check_dir: str, cls: str, name: str, ppm: float, source: str) -> None:
@@ -259,9 +195,7 @@ def _check_copy(arr: np.ndarray, root: str, check_dir: str, cls: str, name: str,
     d = os.path.join(root, check_dir, cls)
     os.makedirs(d, exist_ok=True)
     save_image(arr, os.path.join(d, name + ".png"), "PNG")
-    with open(os.path.join(d, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"px_per_m": ppm, "source": source}, f, ensure_ascii=False)
-        f.write("\n")
+    _write_json(os.path.join(d, name + ".json"), {"px_per_m": ppm, "source": source})
 
 
 def build(W: Params, root: str) -> list:
@@ -270,7 +204,7 @@ def build(W: Params, root: str) -> list:
     os.makedirs(os.path.join(root, out), exist_ok=True)
     written = []
 
-    def put(arr, name, fmt, quality=0):
+    def put(arr, name, fmt, quality=None):
         rel = "%s/%s" % (out, name)
         save_image(arr, os.path.join(root, rel), fmt, quality)
         written.append(rel)
@@ -290,14 +224,9 @@ def build(W: Params, root: str) -> list:
     src = put(albedo, D["albedo_file"], "PNG")
     put(nrm, D["normal_file"], "PNG")
     put(orm, D["orm_file"], "PNG")
-    for name, (x, y, w, h), _ in _rects(D):  # по декали на картинку: цвет каждой — в цели класса
-        crop = albedo[y:y + h, x:x + w]
-        _check_copy(crop, root, check, "decal", "KF_Decals_" + name, D["px_per_m"], src)
+    for name, (x, y, w, h), _ in decal_rects(D):  # по декали на картинку: цвет каждой — в цели класса
+        _check_copy(albedo[y:y + h, x:x + w], root, check, "decal", "KF_Decals_" + name, D["px_per_m"], src)
 
-    rel = D["json"]
-    os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
-    with open(os.path.join(root, rel), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(decal_layout(W), f, ensure_ascii=False, indent=1)
-        f.write("\n")
-    written.append(rel)
+    _write_json(os.path.join(root, D["json"]), decal_layout(W), indent=1)
+    written.append(D["json"])
     return written
