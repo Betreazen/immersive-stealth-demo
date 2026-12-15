@@ -69,7 +69,25 @@ PyTorch на диске не дублируется.
 
 - Python 3.12.13 (uv), веса — `<data>\tts\hf` (`HF_HOME`), загрузки без ограничения потоков.
 - Точные версии пакетов — `<data>\tts\records\freeze-<окружение>.txt`, коммиты весов и лицензии по
-  тегам — `<data>\tts\records\weights.json` (заполняются установкой; сводка — ниже после установки).
+  тегам — `<data>\tts\records\weights.json`.
+
+Сводка установки (2026-12-15):
+
+| Окружение | Ключевые пакеты |
+|---|---|
+| `venv-qwen` | `qwen-tts` 0.1.1, `torch` 2.6.0+cu124, `torchaudio` 2.6.0+cu124, `transformers` 4.57.3, `numpy` 2.5.5 |
+| `venv-voxcpm` | `voxcpm` 2.0.3, `torch` 2.8.0+cu128, `torchaudio` 2.8.0+cu128, `torchcodec` 1.0.0, `transformers` 5.27.1, `numpy` 2.5.5 |
+| `venv-chatterbox` | `chatterbox-tts` 0.1.7, `torch` 2.6.0+cu124, `torchaudio` 2.6.0+cu124, `transformers` 5.2.0, `numpy` 1.26.4 |
+
+| Веса (Hugging Face) | Коммит | Лицензия (тег карточки) |
+|---|---|---|
+| `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` | `5ecdb67327fd37bb2e042aab12ff7391903235d3` | Apache-2.0 |
+| `Qwen/Qwen3-TTS-Tokenizer-12Hz` | `7dd38ad4e9bad454aae9cd937d0cd577604fe229` | Apache-2.0 |
+| `openbmb/VoxCPM2` | `7936080b41163874f38610f46f438e2c0757f9fd` | Apache-2.0 |
+| `ResembleAI/chatterbox` | `5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18` | MIT |
+
+На диске: окружения и кэш uv ≈ 8 ГБ, веса ≈ 23 ГБ (`<data>\tts\hf`). Генерация берёт веса только из
+кэша (`HF_HUB_OFFLINE=1`).
 - Ключ ElevenLabs — только в пользовательской переменной окружения `ELEVENLABS_API_KEY`; скрипты
   читают её из реестра и не печатают. В репозитории и документах ключа нет.
 - Скрипты сравнения и фразы — `<data>\tts\compare\` (вне репозитория); страница слепого прослушивания —
@@ -81,3 +99,4 @@ PyTorch на диске не дублируется.
 |---|---|
 | 2026-12-14 | Установлены `music-production` v0.15.0 и Surge XT 1.3.4 (сумма сверена); запущена загрузка FSD50K |
 | 2026-12-14 | FSD50K импортирован: 6 718 CC0-записей в <data>\sfx-skill\library |
+| 2026-12-15 | Синтез речи: три окружения в <data>\tts, веса четырёх репозиториев (≈ 23 ГБ); первая загрузка весов Chatterbox оборвалась (сеть), докачано повторным запуском |
