@@ -1,0 +1,93 @@
+{
+  "_doc": "Параметры генератора набора фасадов v2 (план docs/superpowers/plans/2026-12-15-facade-kit-v2.md). Каждая задача правит свой раздел: textures — Ф3, wear — Ф4, grid/budgets/openings/surrounds/export — Ф5.",
+  "wear": {
+    "_doc": "Слой износа (Ф4, план §1.3, §4): карта крупной вариации, грязь, атлас декалей. Всё процедурно, без источников (П16). Пути — от корня репозитория.",
+    "out_dir": "game/assets/kit_facade/textures/procedural",
+    "check_dir": "tools/blender/facade_kit/_build/check",
+    "macro": {
+      "_doc": "KF_Macro_rgba.png: мировая карта, повтор tile_m. R — пятна, G — различие зданий, B — потёки, A — маска износа. scale — СКО канала вокруг 0,5; edges — порог smoothstep по нормированному шуму.",
+      "file": "KF_Macro_rgba.png",
+      "px": 512,
+      "tile_m": 6.0,
+      "r": {"lo_m": 0.25, "hi_m": 1.0, "seed": 101, "scale": 0.18},
+      "g": {"lo_m": 2.0, "hi_m": 4.0, "seed": 102, "scale": 0.18},
+      "b": {"x_m": [0.1, 0.3], "y_m": [1.0, 3.0], "seed": 103, "edges": [0.6, 2.0]},
+      "a": {"fine_lo_m": 0.05, "fine_hi_m": 0.2, "seed": 104, "fine_weight": 0.6, "edges": [-1.0, 1.0]},
+      "composite_check": {
+        "_doc": "Тест: карта на нейтральной серой основе: степенной закон с наклоном середины коридора §1.2, без выделенного масштаба. macro_light и macro_patch — опорные силы шейдера (план §4); facade_materials.json (Ф7) их не превышает.",
+        "base_L": 45.0,
+        "base_L_std": 6.0,
+        "base_spectrum": {"lo_m": 0.004, "hi_m": 6.0, "slope": -2.15, "seed": 7},
+        "macro_light": 0.12,
+        "macro_patch": 0.06
+      }
+    },
+    "grime": {
+      "_doc": "Слой 1 — грязь (класс wear): KF_Grime_albedo.png (альфа — разрыв пятен), KF_Grime_normal.jpg. Яркость — бесшовный шум со степенным спектром slope на длинах волн [lo_m; hi_m] м (noise.band_noise).",
+      "albedo_file": "KF_Grime_albedo.png",
+      "normal_file": "KF_Grime_normal.jpg",
+      "jpeg_quality": 92,
+      "px": 1024,
+      "tile_m": 2.0,
+      "spectrum": {"lo_m": 0.004, "hi_m": 2.0, "slope": -2.1, "seed": 301},
+      "L": 30.0,
+      "L_std": 4.5,
+      "chroma": 6.0,
+      "hue_deg": 75.0,
+      "alpha": {"lo_m": 0.1, "hi_m": 0.5, "seed": 302, "dark_weight": 0.3, "edges": [-1.0, 1.0]},
+      "normal_strength": 3.0,
+      "normal_blur_px": 2.0
+    },
+    "decals": {
+      "_doc": "Атлас декалей (план §1.1, §1.3): цвет и нормали atlas_px, ORM orm_px. rect_px = round(size_m × px_per_m) от at_px; рамка pad_px пустая. Альфа — прямая (CHANNEL_PACKED), RGB заполнен и под прозрачной частью. Число размещений на квартал — одевальщик (Ф8).",
+      "json": "game/data/art/decals.json",
+      "albedo_file": "KF_Decals_albedo.png",
+      "normal_file": "KF_Decals_normal.png",
+      "orm_file": "KF_Decals_orm.png",
+      "atlas_px": 2048,
+      "orm_px": 1024,
+      "px_per_m": 768,
+      "pad_px": 4,
+      "edge_px": 24,
+      "items": {
+        "soot_window":     {"kind": "soot",  "size_m": [1.0, 1.2],  "at_px": [0, 0],       "seed": 401},
+        "rust_drip":       {"kind": "drip",  "size_m": [0.3, 1.2],  "at_px": [768, 0],     "seed": 402},
+        "crack":           {"kind": "crack", "size_m": [0.6, 0.6],  "at_px": [998, 0],     "seed": 403},
+        "plaster_spall":   {"kind": "spall", "size_m": [0.75, 0.6], "at_px": [1459, 0],    "seed": 404},
+        "crack_2":         {"kind": "crack", "size_m": [0.6, 0.6],  "at_px": [998, 461],   "seed": 405},
+        "plaster_spall_2": {"kind": "spall", "size_m": [0.75, 0.6], "at_px": [1459, 461],  "seed": 406},
+        "damp_base":       {"kind": "damp",  "size_m": [1.5, 0.6],  "at_px": [0, 922],     "seed": 407},
+        "moss_base":       {"kind": "moss",  "size_m": [1.0, 0.4],  "at_px": [1152, 922],  "seed": 408},
+        "moss_base_2":     {"kind": "moss",  "size_m": [1.0, 0.4],  "at_px": [1152, 1229], "seed": 409},
+        "damp_base_2":     {"kind": "damp",  "size_m": [1.5, 0.6],  "at_px": [0, 1383],    "seed": 410},
+        "soot_small":      {"kind": "soot",  "size_m": [0.6, 0.6],  "at_px": [1152, 1536], "seed": 411},
+        "rust_drip_short": {"kind": "drip",  "size_m": [0.3, 0.6],  "at_px": [1613, 1536], "seed": 412}
+      },
+      "kinds": {
+        "soot":  {"color": {"L": 33.0, "L_std": 2.5, "chroma": 3.0, "hue_deg": 72.0}, "alpha_max": 0.85,
+                  "roughness": 0.92, "normal_strength": 0.0, "ao": 1.0,
+                  "mottle_m": [0.05, 0.2], "streak_x_m": [0.05, 0.2], "streak_y_m": [0.3, 1.0],
+                  "width": [0.2, 0.45], "rise_gamma": 1.3, "gain": 2.0},
+        "drip":  {"color": {"L": 38.0, "L_std": 3.0, "chroma": 11.0, "hue_deg": 63.0}, "alpha_max": 0.9,
+                  "roughness": 0.8, "normal_strength": 1.5, "ao": 1.0,
+                  "mottle_m": [0.02, 0.08], "streaks": 3, "width_m": [0.012, 0.035], "length": [0.45, 0.95],
+                  "wobble_m": 0.008, "wobble_band_m": [0.3, 1.2]},
+        "crack": {"color": {"L": 31.0, "L_std": 2.0, "chroma": 4.0, "hue_deg": 75.0}, "alpha_max": 1.0,
+                  "roughness": 0.95, "normal_strength": 4.0, "ao": 0.6,
+                  "mottle_m": [0.02, 0.08], "length_m": 0.5, "step_px": 2.0, "turn_rad": 0.12,
+                  "branches": 3, "width_px": 2.5, "halo_px": 7.0, "halo_alpha": 0.35},
+        "spall": {"color": {"L": 44.0, "L_std": 3.0, "chroma": 11.0, "hue_deg": 62.0},
+                  "rim_color": {"L": 58.0, "L_std": 2.0, "chroma": 6.0, "hue_deg": 80.0}, "alpha_max": 1.0,
+                  "roughness": 0.9, "normal_strength": 3.0, "ao": 1.0,
+                  "mottle_m": [0.03, 0.12], "radius": 0.7, "jag": 0.22, "jag_m": [0.15, 0.5], "rim_px": 6.0},
+        "damp":  {"color": {"L": 31.0, "L_std": 2.5, "chroma": 5.0, "hue_deg": 76.0}, "alpha_max": 0.85,
+                  "roughness": 0.55, "normal_strength": 0.0, "ao": 1.0,
+                  "mottle_m": [0.05, 0.25], "edge_height": 0.55, "edge_amp": 0.14, "edge_m": [0.1, 0.8],
+                  "soft_px": 10.0},
+        "moss":  {"color": {"L": 36.0, "L_std": 3.0, "chroma": 11.0, "hue_deg": 90.0}, "alpha_max": 1.0,
+                  "roughness": 0.97, "normal_strength": 2.0, "ao": 1.0,
+                  "mottle_m": [0.01, 0.05], "patch_m": [0.03, 0.15], "bias": 2.2, "edges": [0.2, 0.7]}
+      }
+    }
+  }
+}
