@@ -650,10 +650,12 @@ pub fn find_mantle(
     let from = query.feet + Vec3::Y * mantle.min_height.max(rules.ledge.surface_skin);
     let to = from + forward * (rules.body.radius + mantle.forward_reach);
     let wall = world.cast_ray(from, to)?;
-    let search_height = (mantle.max_height - mantle.min_height).max(rules.ledge.surface_skin);
+    // Луч поиска верха начинается выше предела на `surface_skin`: поверхность, на которой луч
+    // начинается, он не видит, а край ровно `max_height` подъёму доступен (Р40, Р53).
+    let search_height = (mantle.max_height - mantle.min_height) + rules.ledge.surface_skin;
     let ledge = find_ledge(world, rules, &wall, search_height)?;
     let rise = ledge.top_feet.y - query.feet.y;
-    if !(mantle.min_height..=mantle.max_height).contains(&rise) {
+    if !(mantle.min_height..=mantle.max_height + mantle.height_tolerance).contains(&rise) {
         return None;
     }
     if query.fall_speed > mantle.grab_fall_speed_high && rise < mantle.grab_min_height_fast {
@@ -1339,6 +1341,39 @@ mod tests {
             (0.2, 0.3, 0.45)
         );
         assert!(find_mantle(&crate_of(2.2), &f.rules(), &press(FEET, Vec3::NEG_Z)).is_none());
+    }
+
+    /// Ступни на земле вплотную к передней грани ящика из [`crate_of`] (грань на z = −0,6).
+    fn feet_at_crate(f: &Fixture) -> Vec3 {
+        Vec3::new(0.0, 0.0, -0.6 + f.body.radius + f.ledge.surface_skin)
+    }
+
+    /// Р40, Р53: верхняя граница подъёма включительная — край ровно `max_height` берётся с земли
+    /// нажатием, без прыжка.
+    #[test]
+    fn mantle_from_ground_onto_exactly_max_height() {
+        let f = Fixture::new();
+        let height = f.mantle.max_height;
+        let plan = find_mantle(
+            &crate_of(height),
+            &f.rules(),
+            &press(feet_at_crate(&f), Vec3::NEG_Z),
+        )
+        .unwrap_or_else(|| panic!("край ровно {height} м"));
+        assert_eq!(plan.kind, MantleKind::High);
+        assert!((plan.ledge.top_feet.y - height).abs() < 1e-3);
+    }
+
+    #[test]
+    fn no_mantle_just_above_max_height() {
+        let f = Fixture::new();
+        let height = f.mantle.max_height + 0.01;
+        let plan = find_mantle(
+            &crate_of(height),
+            &f.rules(),
+            &press(feet_at_crate(&f), Vec3::NEG_Z),
+        );
+        assert!(plan.is_none(), "край {height} м: {plan:?}");
     }
 
     #[test]

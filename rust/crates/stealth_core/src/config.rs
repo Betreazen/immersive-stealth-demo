@@ -705,7 +705,11 @@ pub struct LedgeTuning {
 pub struct MantleTuning {
     pub forward_reach: f32,
     pub min_height: f32,
+    /// Верхняя граница подъёма включительная (Р40, Р53): край ровно на этой высоте берётся.
     pub max_height: f32,
+    /// Допуск округления на верхней границе, м: край выше `max_height` не больше чем на столько ещё
+    /// берётся. Меньше `ledge.surface_skin`, чтобы край заметно выше предела не брался.
+    pub height_tolerance: f32,
     /// Край не выше этого над ступнями — низкий подъём («шаг вверх», перемахивание).
     pub low_max_height: f32,
     /// Край не выше этого — средний подъём; выше (до `max_height`) — высокий.
@@ -1349,6 +1353,16 @@ impl AbilityTuning {
         sm.positive("forward_reach", m.forward_reach);
         sm.non_negative("min_height", m.min_height);
         sm.ordered(("min_height", m.min_height), ("max_height", m.max_height));
+        sm.non_negative("height_tolerance", m.height_tolerance);
+        if m.height_tolerance >= l.surface_skin {
+            sm.fail(
+                "height_tolerance",
+                format!(
+                    "должно быть < ledge.surface_skin ({} ≥ {})",
+                    m.height_tolerance, l.surface_skin
+                ),
+            );
+        }
         // Типы подъёма идут по высоте: низкий ⊂ средний ⊂ высокий.
         sm.ordered(
             ("min_height", m.min_height),
@@ -1822,6 +1836,14 @@ mod tests {
             "landing_brake_min_height",
         );
         assert_rejected("abilities", "max_rise = 5.0", "max_rise = 0.5", "max_rise");
+        for bad in ["height_tolerance = 0.02", "height_tolerance = -0.001"] {
+            assert_rejected(
+                "abilities",
+                "height_tolerance = 0.005",
+                bad,
+                "height_tolerance",
+            );
+        }
     }
 
     #[test]
