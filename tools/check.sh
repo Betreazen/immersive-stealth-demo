@@ -2,7 +2,8 @@
 # Одна команда проверки проекта (ADR-0021). Тот же скрипт — локально, в хуке и в CI.
 #
 #   tools/check.sh           все шаги
-#   tools/check.sh --quick   происхождение ассетов, ловушки LFS, fmt, clippy, проверка скриптов
+#   tools/check.sh --quick   происхождение ассетов, ловушки LFS, отчёт проверки текстур, fmt, clippy,
+#                            проверка скриптов
 #                            (для хука перед коммитом)
 #
 # Godot берётся из $GODOT (по умолчанию `godot`). Тяжёлые шаги идут под общим замком ПК
@@ -35,6 +36,9 @@ bash tools/check_provenance.sh
 
 step "ловушки LFS"
 bash tools/check_lfs.sh
+
+step "отчёт проверки текстур"
+bash tools/check_art_report.sh
 
 step "cargo fmt --check"
 bash tools/cargo.sh fmt --all --check
