@@ -2,11 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::validate::{Scope, Validate};
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GuardTuning {
     /// Архетип связывает профиль восприятия и профиль поведения. Сцена охранника ссылается на архетип.
@@ -14,14 +14,14 @@ pub struct GuardTuning {
     pub behaviours: BTreeMap<String, BehaviourProfile>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GuardArchetype {
     pub perception: String,
     pub behaviour: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BehaviourProfile {
     pub patrol_speed: f32,

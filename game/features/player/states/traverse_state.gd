@@ -6,6 +6,9 @@ extends PlayerState
 ## без скольжения по коллизиям. Форму пути (кривые с замедлением) задаёт ядро: состояние только
 ## спрашивает точку по прогрессу.
 
+## Путь настройки заметности (ADR-0006; проверяет test_config_paths.gd).
+const EXPOSURE_PATH := "player.exposure.traversing"
+
 ## Функция «прогресс 0..1 → позиция ступней».
 var _path: Callable
 var _duration: float = 0.0
@@ -24,7 +27,7 @@ func setup(path: Callable, duration: float, on_finished: Callable, feel_event: i
 
 
 func exposure() -> float:
-	return player.exposure_tuning.traversing
+	return player.context.config.get(EXPOSURE_PATH)
 
 
 func enter() -> void:

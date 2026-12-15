@@ -2,11 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::validate::{Scope, Validate};
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PerceptionTuning {
     /// Профили восприятия наблюдателей (охранник, цель миссии, …).
@@ -15,7 +15,7 @@ pub struct PerceptionTuning {
     pub targets: BTreeMap<String, TargetProfile>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PerceptionProfile {
     pub vision: VisionTuning,
@@ -24,7 +24,7 @@ pub struct PerceptionProfile {
 }
 
 /// Зрение: ближний широкий конус, дальний узкий конус и «чутьё» вплотную со всех сторон.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct VisionTuning {
     pub near_range: f32,
@@ -47,7 +47,7 @@ impl VisionTuning {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct HearingTuning {
     /// Множитель к радиусу слышимости шумов.
@@ -62,7 +62,7 @@ pub struct HearingTuning {
     pub minor_search_extension: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct AwarenessTuning {
     /// С этого уровня подозрения охранник настораживается и идёт проверять.
@@ -83,7 +83,7 @@ pub struct AwarenessTuning {
     pub post_search_suspicion: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TargetProfile {
     /// Веса точек цели по именам узлов-меток. Сумма весов — полная видимость.
@@ -94,7 +94,7 @@ pub struct TargetProfile {
     pub discovery_visibility: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TargetKind {
     /// Нарушитель: зрение копит подозрение.

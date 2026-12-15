@@ -12,7 +12,7 @@
 //! (`stealth_core::config::PlayerTuning` и т. п.). Новый домен — модуль и одна строка в
 //! `domains!` (ADR-0006).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 pub use super::abilities::*;
 pub use super::guards::*;
@@ -31,8 +31,9 @@ macro_rules! domains {
         /// Имена файлов доменов. Это часть схемы: загрузчик ищет `<имя>.toml` в каталоге настроек.
         pub const DOMAIN_FILES: [&str; [$(stringify!($domain)),+].len()] = [$(stringify!($domain)),+];
 
-        /// Все настройки игры, собранные из файлов доменов.
-        #[derive(Debug, Clone, PartialEq)]
+        /// Все настройки игры, собранные из файлов доменов. `Serialize` даёт то же дерево, что и
+        /// файлы: по нему слой движка отдаёт значения по пути (`player.locomotion.walk_speed`).
+        #[derive(Debug, Clone, PartialEq, Serialize)]
         pub struct GameTuning {
             $(pub $domain: $tuning,)+
         }
@@ -230,6 +231,24 @@ mod tests {
         assert!(t.archetype("guard").is_ok());
         assert!(t.target_profile("player").is_ok());
         assert!(t.target_profile("body").is_ok());
+    }
+
+    /// Дерево настроек повторяет файлы: каждый домен, записанный обратно в TOML, читается в то же
+    /// значение. На этом держится доступ по пути из GDScript (`GameConfig.get`).
+    #[test]
+    fn serialized_tuning_round_trips_through_domain_files() {
+        let t = tuning();
+        let tree = toml::Table::try_from(&t).unwrap();
+        let back = GameTuning::load_with(|domain| {
+            toml::to_string(&tree[domain]).map_err(|e| e.to_string())
+        })
+        .unwrap();
+        assert_eq!(back, t);
+        let walk = &tree["player"]["locomotion"]["walk_speed"];
+        assert_eq!(
+            walk.as_float(),
+            Some(f64::from(t.player.locomotion.walk_speed))
+        );
     }
 
     #[test]

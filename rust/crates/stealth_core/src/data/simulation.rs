@@ -1,17 +1,17 @@
 //! Симуляция (`simulation.toml`): бюджет обновлений восприятия.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::validate::{Scope, Validate};
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimulationTuning {
     pub perception: PerceptionBudget,
 }
 
 /// Бюджет восприятия: как часто и сколько наблюдателей обновлять за кадр.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PerceptionBudget {
     pub sensor_update_hz: f32,

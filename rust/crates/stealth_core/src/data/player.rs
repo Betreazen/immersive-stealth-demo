@@ -1,10 +1,10 @@
 //! Настройки игрока (`player.toml`): тело, передвижение, подкат, ступени, камера, заметность.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::validate::{Scope, Validate};
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlayerTuning {
     pub body: BodyTuning,
@@ -19,7 +19,7 @@ pub struct PlayerTuning {
 }
 
 /// Размеры тела игрока. Капсула, глаза и приседание.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BodyTuning {
     pub radius: f32,
@@ -49,7 +49,7 @@ impl BodyTuning {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct LocomotionTuning {
     /// Медленный шаг (зажат Alt), м/с.
@@ -91,7 +91,7 @@ impl LocomotionTuning {
 
 /// Штраф за направление (`player.toml` → `[direction]`): множители к пределу скорости по углу между
 /// вводом и взглядом. Углы от направления взгляда, градусы.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DirectionTuning {
     /// С этого угла движение — «вбок».
@@ -111,7 +111,7 @@ pub struct DirectionTuning {
 }
 
 /// Урон от падения (`player.toml` → `[fall_damage]`) по высоте от вершины полёта, м.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FallDamageTuning {
     /// Ниже этой высоты урона нет.
@@ -121,7 +121,7 @@ pub struct FallDamageTuning {
 }
 
 /// Подкат (`player.toml` → `[slide]`): присед на бегу. Скорости горизонтальные, м/с.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SlideTuning {
     /// Подкат начинается, только если скорость не ниже этой.
@@ -148,7 +148,7 @@ pub struct SlideTuning {
 }
 
 /// Автоподъём на ступени и бордюры.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct StepTuning {
     /// Ступень не выше этого, м.
@@ -163,7 +163,7 @@ pub struct StepTuning {
     pub snap_down: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CameraTuning {
     pub fov_deg: f32,
@@ -182,7 +182,7 @@ pub struct CameraTuning {
 
 /// Ощущения камеры (`player.toml` → `[view]`): покачивание, проседание, поле зрения, крен.
 /// Только показ: на правила игры эти числа не влияют.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ViewTuning {
     pub walk_bob_vertical: f32,
@@ -224,7 +224,7 @@ pub struct ViewTuning {
 }
 
 /// Насколько игрока легко заметить в разных состояниях (множитель к скорости набора подозрения).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExposureTuning {
     pub standing: f32,

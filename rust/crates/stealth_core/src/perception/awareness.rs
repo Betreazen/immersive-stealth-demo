@@ -11,12 +11,12 @@
 //! - тревога (`Alerted`) значит «вижу нарушителя или только что видел».
 
 use glam::Vec3;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::config::{AwarenessTuning, HearingTuning};
 use crate::noise::NoiseThreat;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AwarenessState {
     /// Спокоен, занят своим делом.

@@ -1,10 +1,10 @@
 //! Способности (`abilities.toml`): телепорт, уступы, забирание, тихое убийство.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::validate::{Scope, Validate};
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbilityTuning {
     pub blink: BlinkTuning,
@@ -13,7 +13,7 @@ pub struct AbilityTuning {
     pub takedown: TakedownTuning,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlinkTuning {
     pub max_range: f32,
@@ -44,7 +44,7 @@ pub struct BlinkTuning {
 }
 
 /// Общие правила уступов: и для телепорта, и для обычного забирания.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct LedgeTuning {
     /// Поверхность считается полом, если нормаль смотрит вверх хотя бы настолько (y нормали).
@@ -65,7 +65,7 @@ pub struct LedgeTuning {
     pub face_tolerance: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MantleTuning {
     pub forward_reach: f32,
@@ -108,7 +108,7 @@ pub struct MantleTuning {
     pub carry_momentum: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TakedownTuning {
     /// Горизонтальная дальность выбора жертвы и подсказки, м.

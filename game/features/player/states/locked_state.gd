@@ -2,6 +2,11 @@ class_name PlayerLockedState
 extends PlayerState
 ## Управление временно отключено: тихое убийство идёт заданное время, конец миссии — бессрочно.
 
+## Пути настроек (ADR-0006; проверяет test_config_paths.gd).
+const EXPOSURE_PATH := "player.exposure.locked"
+const GRAVITY_PATH := "player.locomotion.gravity"
+const MAX_FALL_SPEED_PATH := "player.locomotion.max_fall_speed"
+
 var _time_left: float = 0.0
 var _then: PlayerState
 
@@ -13,7 +18,7 @@ func setup(duration: float, then: PlayerState) -> void:
 
 
 func exposure() -> float:
-	return player.exposure_tuning.locked
+	return player.context.config.get(EXPOSURE_PATH)
 
 
 func enter() -> void:
@@ -25,8 +30,9 @@ func physics_update(delta: float, _input: PlayerInput) -> void:
 	player.velocity.z = 0.0
 	if not player.is_on_floor():
 		# Своя гравитация игрока (`player.toml` → `locomotion.gravity`), как у модели передвижения.
-		var tuning := player.locomotion_tuning
-		player.velocity.y = maxf(player.velocity.y - tuning.gravity * delta, -tuning.max_fall_speed)
+		var gravity: float = player.context.config.get(GRAVITY_PATH)
+		var max_fall_speed: float = player.context.config.get(MAX_FALL_SPEED_PATH)
+		player.velocity.y = maxf(player.velocity.y - gravity * delta, -max_fall_speed)
 	player.move_and_slide()
 	if _time_left < 0.0:
 		return

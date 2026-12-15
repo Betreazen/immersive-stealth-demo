@@ -10,6 +10,10 @@ signal caught_intruder(guard: Guard)
 ## Охранник устранён.
 signal incapacitated(guard: Guard)
 
+## Пути настроек (ADR-0006; проверяет test_config_paths.gd): архетип → профиль поведения.
+const ARCHETYPES_PATH := "guards.archetypes"
+const BEHAVIOURS_PATH := "guards.behaviours"
+
 ## Архетип из guards.toml: профиль восприятия и поведения.
 @export var archetype: StringName = &"guard"
 @export var patrol_route: PatrolRoute
@@ -27,7 +31,8 @@ signal incapacitated(guard: Guard)
 
 var _context: GameContext
 var _brain: GuardBrain
-var _behaviour: BehaviourTuningView
+## Дистанция «точка маршрута достигнута» из профиля поведения архетипа; обновляется после reload.
+var _arrive_distance: float = 0.0
 var _incapacitated: bool = false
 var _has_nav_target: bool = false
 var _nav_target: Vector3 = Vector3.ZERO
@@ -122,7 +127,11 @@ func receive_takedown() -> void:
 
 
 func _refresh_tuning() -> void:
-	_behaviour = _context.config.behaviour_of(archetype)
+	var config := _context.config
+	if not config.has_archetype(archetype):
+		return  # Об ошибке скажет создание мозга в bind_context.
+	var behaviour: String = config.get("%s.%s.behaviour" % [ARCHETYPES_PATH, archetype])
+	_arrive_distance = config.get("%s.%s.arrive_distance" % [BEHAVIOURS_PATH, behaviour])
 
 
 ## Направление шага по навигационной сетке к цели мозга (без вертикали) или ноль.
@@ -131,7 +140,7 @@ func _steer() -> Vector3:
 		_has_nav_target = false
 		return Vector3.ZERO
 	var target := _brain.move_target()
-	if not _has_nav_target or _nav_target.distance_to(target) > _behaviour.arrive_distance:
+	if not _has_nav_target or _nav_target.distance_to(target) > _arrive_distance:
 		_nav_target = target
 		_agent.target_position = target
 		_has_nav_target = true

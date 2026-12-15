@@ -10,6 +10,13 @@ extends Node3D
 ## физики) и двух последних физических поз ощущений (`ViewFeel`), смешанных по
 ## `Engine.get_physics_interpolation_fraction()`. Так движение плавное на мониторах 120/144 Гц.
 
+## Пути настроек камеры (ADR-0006; проверяет test_config_paths.gd).
+const FOV_PATH := "player.camera.fov_deg"
+const MOUSE_SENSITIVITY_PATH := "player.camera.mouse_sensitivity"
+const PITCH_LIMIT_PATH := "player.camera.pitch_limit_deg"
+const LEAN_DISTANCE_PATH := "player.camera.lean_distance"
+const LEAN_ROLL_PATH := "player.camera.lean_roll_deg"
+
 ## Доступность: множитель покачивания, проседания и крена (0 — выключено). Настройка игрока, не баланс.
 @export_range(0.0, 1.0) var head_bob_scale: float = 1.0
 ## Доступность: эффекты поля зрения (бег, присед, рывок телепорта).
@@ -18,7 +25,13 @@ extends Node3D
 @onready var _lean: Node3D = %Lean
 @onready var _camera: Camera3D = %Camera
 
-var _camera_tuning: CameraTuningView
+## Настройки камеры, закэшированные до следующего `configure` (после reload его зовёт игрок).
+var _configured: bool = false
+var _fov_deg: float = 0.0
+var _mouse_sensitivity: float = 0.0
+var _pitch_limit_deg: float = 0.0
+var _lean_distance: float = 0.0
+var _lean_roll_deg: float = 0.0
 var _body: Node3D
 ## Ощущения камеры (Rust): пружина выглядывания живёт в ядре.
 var _feel: ViewFeel
@@ -49,22 +62,27 @@ class ViewSample:
 
 ## `body` — тело игрока: его поворот по горизонтали — это рысканье взгляда. `feel` — ощущения камеры
 ## (пружина выглядывания).
-func configure(camera_tuning: CameraTuningView, body: Node3D, feel: ViewFeel) -> void:
-	_camera_tuning = camera_tuning
+func configure(config: GameConfig, body: Node3D, feel: ViewFeel) -> void:
+	_fov_deg = config.get(FOV_PATH)
+	_mouse_sensitivity = config.get(MOUSE_SENSITIVITY_PATH)
+	_pitch_limit_deg = config.get(PITCH_LIMIT_PATH)
+	_lean_distance = config.get(LEAN_DISTANCE_PATH)
+	_lean_roll_deg = config.get(LEAN_ROLL_PATH)
+	_configured = true
 	_body = body
 	_feel = feel
 	if _current.fov <= 0.0:
-		_current.fov = _camera_tuning.fov_deg
-		_previous.fov = _camera_tuning.fov_deg
+		_current.fov = _fov_deg
+		_previous.fov = _fov_deg
 
 
 ## Поворот взгляда мышью: рысканье — телу `body`, тангаж — голове.
 func apply_look(relative: Vector2, body: Node3D) -> void:
-	if _camera_tuning == null:
+	if not _configured:
 		return
-	var sensitivity := _camera_tuning.mouse_sensitivity
+	var sensitivity := _mouse_sensitivity
 	body.rotate_y(-relative.x * sensitivity)
-	var limit := deg_to_rad(_camera_tuning.pitch_limit_deg)
+	var limit := deg_to_rad(_pitch_limit_deg)
 	_pitch = clampf(_pitch - relative.y * sensitivity, -limit, limit)
 	rotation.x = _pitch
 
@@ -73,21 +91,21 @@ func apply_look(relative: Vector2, body: Node3D) -> void:
 ## слева и справа (м), `feel` — ощущения камеры, уже посчитанные на этом кадре, `turn_step` — на
 ## сколько плавный поворот тела сдвинул рысканье в этом кадре.
 func update_view(delta: float, lean_input: float, lean_limits: Vector2, feel: ViewFeel, turn_step: float) -> void:
-	if _camera_tuning == null:
+	if not _configured:
 		return
 	position.y = feel.eye_height()
 
 	# Пружина в ядре: быстрый наклон с лёгким перелётом (`lean_stiffness`, `lean_damping`).
 	var lean_amount := feel.step_lean(lean_input, delta)
-	var offset := lean_amount * _camera_tuning.lean_distance
+	var offset := lean_amount * _lean_distance
 	_lean.position.x = clampf(offset, -lean_limits.x, lean_limits.y)
-	_lean.rotation.z = -lean_amount * deg_to_rad(_camera_tuning.lean_roll_deg)
+	_lean.rotation.z = -lean_amount * deg_to_rad(_lean_roll_deg)
 
 	_previous.copy_from(_current)
 	_current.local = Vector3(_lean.position.x, position.y, 0.0) + feel.offset() * head_bob_scale
 	_current.pitch = feel.pitch() * head_bob_scale
 	_current.roll = _lean.rotation.z + feel.roll() * head_bob_scale
-	_current.fov = _camera_tuning.fov_deg + (feel.fov_add() + _fov_kick_deg if fov_effects else 0.0)
+	_current.fov = _fov_deg + (feel.fov_add() + _fov_kick_deg if fov_effects else 0.0)
 	_turn_step = turn_step
 
 

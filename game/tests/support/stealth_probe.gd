@@ -24,6 +24,9 @@ const SETTLE_FRAMES := 10
 const PHASE_ENV := "STEALTH_PHASE_OFFSET"
 ## Архетип охранников стенда.
 const GUARD_ARCHETYPE := &"guard"
+## Пути настроек (ADR-0006; проверяет test_config_paths.gd): архетип → профиль восприятия → зрение.
+const ARCHETYPES_PATH := "guards.archetypes"
+const PERCEPTION_PROFILES_PATH := "perception.profiles"
 
 # --- Геометрия сценариев ---------------------------------------------------------------------------
 ## Стоянка игрока: вне зрения и слуха обоих охранников стенда.
@@ -128,12 +131,14 @@ func position_of(guard: Guard) -> Vector3:
 
 
 func vision() -> VisionCones:
-	var view := main.context.config.vision_of(GUARD_ARCHETYPE)
+	var config := main.context.config
+	var profile: String = config.get("%s.%s.perception" % [ARCHETYPES_PATH, GUARD_ARCHETYPE])
+	var view := config.section("%s.%s.vision" % [PERCEPTION_PROFILES_PATH, profile])
 	var cones := VisionCones.new()
-	cones.near_range = view.near_range
-	cones.near_half_angle_deg = view.near_half_angle_deg
-	cones.far_range = view.far_range
-	cones.far_half_angle_deg = view.far_half_angle_deg
+	cones.near_range = view["near_range"]
+	cones.near_half_angle_deg = view["near_half_angle_deg"]
+	cones.far_range = view["far_range"]
+	cones.far_half_angle_deg = view["far_half_angle_deg"]
 	return cones
 
 

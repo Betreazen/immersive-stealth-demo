@@ -11,6 +11,8 @@ extends SceneTree
 ## Маршруты описаны в docs/levels/harbor_district.md; числа ниже — те же точки.
 
 const SCENE := "res://levels/harbor_district/play_harbor.tscn"
+## Высота глаз стоя (ADR-0006: путь настройки — константой, его проверяет test_config_paths.gd).
+const STAND_EYE_HEIGHT_PATH := "player.body.stand_eye_height"
 const SETTLE_FRAMES := 5
 const QUIET_FRAMES := 600
 const GUARD_COUNT := 8
@@ -238,7 +240,7 @@ func test_player_spawn_stands_on_floor() -> bool:
 ## из одной точки в каждой из SIGHTLINE_SEGMENTS равных по длине частей пути.
 func test_target_visible_from_spawn() -> bool:
 	var main := await _boot()
-	var eye := main.level.player_spawn.global_position + Vector3(0, main.context.config.body().stand_eye_height, 0)
+	var eye := main.level.player_spawn.global_position + Vector3(0, _stand_eye_height(main), 0)
 	var target := _guard(main, SIGHTLINE_TARGET)
 	var route := PackedVector3Array()
 	for point in target.patrol_route.points():
@@ -399,7 +401,7 @@ func _check_step(main: Main, step: Array) -> String:
 			if absf(ledge.top_feet.y - expected) > HEIGHT_TOLERANCE:
 				return "верх на %.2f, ждали %.2f" % [ledge.top_feet.y, expected]
 		"blink":
-			var eye := feet + Vector3(0.0, main.context.config.body().stand_eye_height, 0.0)
+			var eye := feet + Vector3(0.0, _stand_eye_height(main), 0.0)
 			var plan := traversal.plan_blink(player, feet, eye, (arg - eye).normalized(), skip)
 			if plan == null:
 				return "рывок невозможен"
@@ -408,7 +410,7 @@ func _check_step(main: Main, step: Array) -> String:
 			if absf(plan.feet.y - expected) > HEIGHT_TOLERANCE:
 				return "встаёт на %.2f, ждали %.2f" % [plan.feet.y, expected]
 		"blink_hang":
-			var eye := feet + Vector3(0.0, main.context.config.body().stand_eye_height, 0.0)
+			var eye := feet + Vector3(0.0, _stand_eye_height(main), 0.0)
 			var plan := traversal.plan_blink(player, feet, eye, (arg - eye).normalized(), skip)
 			if plan == null:
 				return "рывок невозможен"
@@ -533,3 +535,7 @@ func _check(condition: bool, message: String) -> void:
 		return
 	_test_failed = true
 	_failures.append("[%s] %s: %s" % [_variant_name, _test_name, message])
+
+
+func _stand_eye_height(main: Main) -> float:
+	return main.context.config.get(STAND_EYE_HEIGHT_PATH)

@@ -1,7 +1,7 @@
 //! # stealth_godot
 //!
 //! Тонкий слой GDExtension над `stealth_core`. Регистрирует в Godot:
-//! - `GameConfig` и виды разделов настроек;
+//! - `GameConfig` — настройки с доступом по пути;
 //! - `StealthDirector`, `StealthSensor`, `StealthTarget` — восприятие уровня;
 //! - `TraversalSolver` — телепорт, уступы, ступени, кривые перемещений и проверки места;
 //! - `TakedownSolver` — выбор жертвы тихого убийства;
@@ -19,6 +19,7 @@ mod director;
 mod perception_nodes;
 mod takedown;
 mod traversal;
+mod variant_convert;
 
 /// Точка входа GDExtension. `unsafe impl` требует сам контракт gdext; своих небезопасных операций
 /// в крейте нет, поэтому разрешение ограничено этим модулем.

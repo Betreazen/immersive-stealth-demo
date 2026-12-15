@@ -3,6 +3,10 @@ extends MeshInstance3D
 ## Отладочная отрисовка стелса: конусы зрения охранников (цвет — состояние) и кольца шумов.
 ## Включается действием toggle_debug. В релизной сборке не нужна, но и не мешает: по умолчанию скрыта.
 
+## Пути настроек (ADR-0006; проверяет test_config_paths.gd): архетип → профиль восприятия → зрение.
+const ARCHETYPES_PATH := "guards.archetypes"
+const PERCEPTION_PROFILES_PATH := "perception.profiles"
+
 @export var calm_color: Color = Color.WHITE
 @export var suspicious_color: Color = Color.WHITE
 @export var alerted_color: Color = Color.WHITE
@@ -62,15 +66,18 @@ func _age_noises(delta: float) -> void:
 
 
 func _draw_vision(guard: Guard) -> void:
-	var vision := _context.config.vision_of(guard.archetype)
-	if vision == null:
+	var config := _context.config
+	if not config.has_archetype(guard.archetype):
 		return
+	var profile: String = config.get("%s.%s.perception" % [ARCHETYPES_PATH, guard.archetype])
+	var vision := config.section("%s.%s.vision" % [PERCEPTION_PROFILES_PATH, profile])
 	var eye := guard.sensor.global_position
 	var forward := -guard.sensor.global_basis.z
 	var color := _color_for(guard.sensor.state())
-	_draw_cone(eye, forward, vision.near_range, vision.near_half_angle_deg, color)
-	_draw_cone(eye, forward, vision.far_range, vision.far_half_angle_deg, Color(color, color.a * secondary_alpha))
-	_draw_circle(eye, vision.peripheral_range, Color(color, color.a * secondary_alpha))
+	var secondary := Color(color, color.a * secondary_alpha)
+	_draw_cone(eye, forward, vision["near_range"], vision["near_half_angle_deg"], color)
+	_draw_cone(eye, forward, vision["far_range"], vision["far_half_angle_deg"], secondary)
+	_draw_circle(eye, vision["peripheral_range"], secondary)
 
 
 func _draw_cone(origin: Vector3, forward: Vector3, reach: float, half_angle_deg: float, color: Color) -> void:

@@ -7,10 +7,14 @@ extends Node
 ## Перезарядка: 1 — только что использован, 0 — готов.
 signal cooldown_changed(ratio: float)
 
+## Путь настройки перезарядки (ADR-0006; проверяет test_config_paths.gd).
+const COOLDOWN_PATH := "abilities.blink.cooldown"
+
 @export var marker: BlinkMarker
 
 var _player: Player
-var _tuning: BlinkTuningView
+## Перезарядка из настроек, с; обновляется в `configure` после reload.
+var _cooldown: float = 0.0
 var _cooldown_left: float = 0.0
 var _plan: BlinkPlanView
 var _aiming: bool = false
@@ -20,8 +24,8 @@ func bind(player: Player) -> void:
 	_player = player
 
 
-func configure(tuning: BlinkTuningView) -> void:
-	_tuning = tuning
+func configure(config: GameConfig) -> void:
+	_cooldown = config.get(COOLDOWN_PATH)
 
 
 ## Вызывается игроком каждый физический кадр. `allowed` — разрешены ли способности в текущем состоянии.
@@ -42,7 +46,7 @@ func physics_update(delta: float, input: PlayerInput, allowed: bool) -> void:
 	if _plan != null:
 		var plan := _plan
 		_plan = null
-		_cooldown_left = _tuning.cooldown
+		_cooldown_left = _cooldown
 		_player.start_blink(plan)
 
 
@@ -63,7 +67,7 @@ func _solve() -> BlinkPlanView:
 
 
 func _tick_cooldown(delta: float) -> void:
-	if _cooldown_left <= 0.0 or _tuning == null:
+	if _cooldown_left <= 0.0:
 		return
 	_cooldown_left = maxf(0.0, _cooldown_left - delta)
-	cooldown_changed.emit(_cooldown_left / _tuning.cooldown if _tuning.cooldown > 0.0 else 0.0)
+	cooldown_changed.emit(_cooldown_left / _cooldown if _cooldown > 0.0 else 0.0)

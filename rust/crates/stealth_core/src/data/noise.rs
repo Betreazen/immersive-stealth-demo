@@ -2,11 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::validate::{Scope, Validate};
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct NoiseTuning {
     pub propagation: PropagationTuning,
@@ -19,14 +19,14 @@ pub struct NoiseTuning {
     pub threat: BTreeMap<String, crate::noise::NoiseThreat>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PropagationTuning {
     /// Во сколько раз сокращается радиус, если между источником и слушателем стена.
     pub occlusion_factor: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FootstepTuning {
     /// Доля скорости ходьбы, ниже которой игрок считается стоящим (шагов нет).
@@ -42,7 +42,7 @@ pub struct FootstepTuning {
 }
 
 /// Шум подката: первый — в момент начала, дальше — через каждые `interval` метров.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SlideNoiseTuning {
     pub radius: f32,
@@ -50,7 +50,7 @@ pub struct SlideNoiseTuning {
     pub interval: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct LandingTuning {
     /// Высота падения от вершины полёта (м), начиная с которой приземление шумит.
