@@ -7,8 +7,13 @@
 #    (не выше корня ассетов). Служебные файлы не проверяются: *.import, *.uid,
 #    PROVENANCE.toml, LICENSE*, README*.
 # 2. В каждом PROVENANCE.toml есть source, license, date, ai_generated; license — из списка
-#    ниже; при ai_generated = true есть tool и disclosure.
-# Код выхода 1 при любой ошибке. TOML читается построчно: ключ = "строка" или true/false.
+#    ниже; при ai_generated = true есть tool и disclosure; при license = "CC-BY-4.0" есть
+#    author (лицензия требует указать автора).
+# Код выхода 1 при любой ошибке.
+# TOML читается упрощённо, построчно: только ключи верхнего уровня вида ключ = "строка" или
+# ключ = слово (true/false, число). Не поддерживаются: таблицы [..] (их ключи смешаются с верхним
+# уровнем), многострочные строки и массивы, экранированные кавычки внутри строки. Повтор ключа
+# ошибкой не считается — берётся последнее значение.
 # Внутри циклов нет внешних команд: на Windows каждый запуск процесса дорог.
 set -euo pipefail
 
@@ -54,6 +59,9 @@ check_group() {  # check_group <PROVENANCE.toml>
   license="${TOML[license]:-}"
   if [[ -n "$license" ]] && ! is_allowed_license "$license"; then
     err "$name: лицензия \"$license\" не из списка разрешённых (${ALLOWED_LICENSES[*]})"
+  fi
+  if [[ "$license" == "CC-BY-4.0" && -z "${TOML[author]:-}" ]]; then
+    err "$name: license = \"CC-BY-4.0\", но нет поля author (лицензия требует указать автора)"
   fi
   date="${TOML[date]:-}"
   if [[ -n "$date" && ! "$date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
