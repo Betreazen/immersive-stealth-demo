@@ -1,13 +1,23 @@
-# Заглушка до задачи А9 (расстановка). Загрузчику нужны все файлы папки сразу.
+# Расстановка «Солёной гавани» (docs/levels/harbor_beats.md). Полностью — задача А9.
+# Сейчас только то, на что уже ссылаются здания: ключ К1 от двери В3 рыбного склада.
 guards = []
 bells = []
 search_points = []
 conversations = []
 checkpoints = []
-pickups = []
-keys = []
 safes = []
 refuges = []
 hazards = []
 masking_sources = []
 hide_spots = []
+
+# К1 лежит на столе мастера в конторе рыбного склада (этаж 2): «сначала дверь, потом ключ».
+[[pickups]]
+id = "k1_foreman_desk"
+kind = "key"
+position = [22.0, 5.9, 27.0]
+
+[[keys]]
+id = "k1"
+holder = { place = "k1_foreman_desk" }
+opens = ["fish_warehouse.d3"]
