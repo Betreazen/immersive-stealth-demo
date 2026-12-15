@@ -115,7 +115,8 @@ F5 в игре перечитывает файлы. Если новые знач
 GODOT=/путь/к/godot tools/check.sh           # всё: происхождение ассетов, ловушки LFS, fmt, clippy,
                                              # тесты ядра, сборка расширения, импорт, проверка
                                              # скриптов, run_tests, гавань, GUT
-GODOT=/путь/к/godot tools/check.sh --quick   # быстро: происхождение ассетов, ловушки LFS, fmt,
+GODOT=/путь/к/godot tools/check.sh --quick   # быстро: происхождение ассетов, ловушки LFS, отчёт
+                                             # проверки текстур (check_art_report.sh), fmt,
                                              # clippy, проверка скриптов
 ```
 
@@ -175,6 +176,7 @@ game/
   assets/                 модели и текстуры: third_party/ (сторонние), generated/ (ИИ), kit_original/ (свой набор)
 tools/                    сборка и проверки (check.sh, check_scripts.sh, check_provenance.sh, hooks/)
 tools/blender/            сборка фасадного кита в Blender
+tools/art/                цели стиля фасадов (art_targets.json) и проверка текстур (art_check.sh, Python из Blender)
 docs/                     архитектура, ADR, уровни, исследования
 ```
 
