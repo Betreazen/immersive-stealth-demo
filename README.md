@@ -106,9 +106,11 @@ F5 в игре перечитывает файлы. Если новые знач
 Все проверки — одной командой (ADR-0021); тот же скрипт работает в хуке и в CI:
 
 ```bash
-GODOT=/путь/к/godot tools/check.sh           # всё: fmt, clippy, тесты ядра, сборка расширения,
-                                             # импорт, проверка скриптов, run_tests, гавань, GUT
-GODOT=/путь/к/godot tools/check.sh --quick   # быстро: fmt, clippy, проверка скриптов
+GODOT=/путь/к/godot tools/check.sh           # всё: происхождение ассетов, fmt, clippy, тесты ядра,
+                                             # сборка расширения, импорт, проверка скриптов,
+                                             # run_tests, гавань, GUT
+GODOT=/путь/к/godot tools/check.sh --quick   # быстро: происхождение ассетов, fmt, clippy,
+                                             # проверка скриптов
 ```
 
 Godot берётся из переменной `GODOT` (по умолчанию `godot`; на этом ПК —
@@ -157,9 +159,44 @@ game/
   localization/           строки (ru, en)
   tests/                  интеграционные тесты (gut/ — тесты GUT, support/ — общие помощники)
   addons/gut/             GUT 9.7.1 (MIT), фреймворк тестов
-tools/                    сборка и проверки (check.sh, check_scripts.sh, hooks/)
+  assets/                 модели и текстуры: third_party/ (сторонние), generated/ (ИИ), kit_original/ (свой набор)
+tools/                    сборка и проверки (check.sh, check_scripts.sh, check_provenance.sh, hooks/)
 docs/                     архитектура
 ```
+
+## Лицензия и сторонние ассеты
+
+Код и собственные ассеты (например, фасадный набор `game/assets/kit_original/`) — все права
+защищены, см. [LICENSE](LICENSE). Открытой лицензии у проекта нет.
+
+Сторонние ассеты в `game/assets/third_party/` распространяются под своими лицензиями. Сейчас все
+они — CC0 1.0: модели, текстуры и HDRI [Poly Haven](https://polyhaven.com/license), материалы
+[ambientCG](https://docs.ambientcg.com/license/), наборы [Quaternius](https://quaternius.com).
+Источник, автор, ссылка и лицензия каждой группы записаны в `PROVENANCE.toml` в папке группы
+(рядом — `LICENSE.txt` от автора). Один `PROVENANCE.toml` действует на все файлы своей папки и
+вложенных. Разрешённые лицензии: CC0-1.0, CC-BY-4.0, MIT, OFL-1.1, свои ассеты
+(`proprietary-own`) и генерация Higgsfield (`higgsfield-terms`).
+
+`tools/check_provenance.sh` проверяет, что у каждого файла ассетов есть `PROVENANCE.toml`, что в
+нём заполнены обязательные поля и что лицензия из разрешённого списка. Проверка входит в
+`tools/check.sh` и в `--quick`, то есть идёт и в хуке перед коммитом. Новый ассет без
+`PROVENANCE.toml` или с другой лицензией её не пройдёт.
+
+## ИИ-контент
+
+Часть ассетов сделана генеративным ИИ:
+
+- Предметы портового квартала в `game/assets/generated/higgsfield/`: бочки (`barrels`), швартовая
+  тумба (`bollard`), дымовая труба (`chimney`), ящики (`crates`), газовый фонарь (`gas_lamp`),
+  ручная тележка (`hand_cart`). Концепт — GPT Image 2.5, 3D-модель — Hyper3D Rodin Gen-2.5 Fast,
+  оба через Higgsfield AI. Вход — только наши собственные изображения. Используются по условиям
+  Higgsfield.
+- Голоса охраны будут синтезированы ИИ (Р20), когда появятся в игре. Их тоже отметят здесь и в
+  `PROVENANCE.toml`.
+
+Такие группы отмечены в `PROVENANCE.toml` полями `ai_generated = true`, `tool`, `prompt` и
+`disclosure`. В README каждого предмета расписан весь путь генерации. Текст раскрытия для
+страницы игры и титров — [docs/audio/barks.md](docs/audio/barks.md), §6.3.
 
 ## Что пока заглушки
 

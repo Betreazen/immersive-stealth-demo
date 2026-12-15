@@ -2,7 +2,7 @@
 # Одна команда проверки проекта (ADR-0021). Тот же скрипт — локально, в хуке и в CI.
 #
 #   tools/check.sh           все шаги
-#   tools/check.sh --quick   fmt, clippy, проверка скриптов (для хука перед коммитом)
+#   tools/check.sh --quick   происхождение ассетов, fmt, clippy, проверка скриптов (для хука перед коммитом)
 #
 # Godot берётся из $GODOT (по умолчанию `godot`). Тяжёлые шаги идут под общим замком ПК
 # (tools/heavy.sh cpu); cargo берёт замок сам через tools/cargo.sh.
@@ -25,6 +25,9 @@ godot_run() {  # godot_run "<что>" <аргументы Godot...>
   local what="$1"; shift
   bash tools/heavy.sh cpu "$what" -- timeout "$GODOT_TIMEOUT" "$GODOT" --headless --path game "$@"
 }
+
+step "происхождение ассетов"
+bash tools/check_provenance.sh
 
 step "cargo fmt --check"
 bash tools/cargo.sh fmt --all --check
