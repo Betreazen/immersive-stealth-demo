@@ -22,6 +22,8 @@ pub mod view_feel;
 pub mod vision;
 
 #[cfg(test)]
+mod golden;
+#[cfg(test)]
 mod test_support;
 
 pub use config::GameTuning;
