@@ -13,7 +13,8 @@ const STAIR_COUNT := 6
 const STAIR_RISE := 0.25
 const STAIR_DEPTH := 0.3
 const CURB_HEIGHT := 0.3
-## Подкат: отдельная площадка и низкий потолок (стоя 1,8 м не пройти, в приседе 1,1 м — можно).
+## Подкат: отдельная площадка и низкий потолок: стоя (1,8 м) не пройти, в приседе (1,2 м,
+## `player.toml` → `[body] crouch_height`) — можно.
 const SLIDE_RIG_ORIGIN := Vector3(224.0, 0.0, 0.0)
 const LOW_CEILING_HEIGHT := 1.4
 ## Разгон бегом перед подкатом: 1 с — скорость бега установилась.

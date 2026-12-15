@@ -350,6 +350,8 @@ locomotion 52, noise 3, rng 2, scheduler 3, takedown 15, traversal 38, view_feel
    `collision_layer = 16`, `collision_mask = 2` в генераторе
    (`game/levels/harbor_district/tools/build_harbor_district.gd:653-654`). Имена слоёв в
    `game/project.godot:129-133` нигде в коде не используются.
+   *Закрыто в М3:* таблица `PhysicsLayers` (`game/core/physics_layers.gd`), в GDScript чисел масок
+   нет; числа в `.tscn` остаются (формат Godot), их сверяет `game/tests/gut/core/test_physics_layers.gd`.
 3. **Две проверки тихого убийства.** `StealthRules.takedown_block` (`gdx/actors.rs:515-555`) и
    `TakedownSolver` (`gdx/takedown.rs`). Первая без луча «грудь — грудь» и используется только в тестах через
    `Guard.can_be_taken_down_from` (`game/features/guard/guard.gd:85-91`, `game/tests/run_tests.gd:675`,
@@ -382,24 +384,24 @@ locomotion 52, noise 3, rng 2, scheduler 3, takedown 15, traversal 38, view_feel
 
 ## 6. Где расходятся документы и код
 
-| # | Документ | Код | Расхождение |
-|---|---|---|---|
-| 1 | «ядро: 143 юнит-теста» (`README.md:107`) | 181 `#[test]` в `stealth_core` после `bdd3a30` | Число снова устарело |
-| 2 | «Анимаций … пока нет» (`README.md:148`) | `AnimationTree` и анимация смерти у охраны (`game/features/guard/guard_visual.gd:24,81`) | Устарело |
-| 3 | `level_kit/` — «Block — коробка» (`README.md:136`), в структуре только `demo_district` (`README.md:138`) | В `level_kit` ещё `ArtVariant`, `ArtVariantSwitcher`, `KitAssembler`, `KitPiece`, `LampPreset`, `PropFixture`; есть `harbor_district` | Структура устарела |
-| 4 | Миссия «смотритель Грейвз» описана как основная (`README.md:66-78`) | Главная сцена проекта — гавань (`game/project.godot:9`) | Неясно, какой уровень основной |
-| 5 | «Слой gdext не содержит правил» (`docs/architecture.md:23-24`, `gdx/lib.rs:10`) | Правила обнаружения тел и класс неизвестного шума в директоре (`gdx/director.rs:225-239,431-440`) | Принцип нарушен |
-| 6 | «Новый уровень — собрать сцену из Block» (`docs/architecture.md:137-139`) | Гавань собирается генератором, ручные правки перезаписываются (`docs/levels/harbor_district.md:200-201`) | Путь через генератор в архитектуре не описан |
-| 7 | В схеме слоёв нет инструментов и вариантов оформления (`docs/architecture.md:5-21`) | Генераторы, `ArtVariantSwitcher`, Blender-кит | Схема неполная |
-| 8 | ГСЧ: «своё зерно у каждого охранника: поведение воспроизводимо в тестах и повторах» (`core/rng.rs:3`) | Зерно — `get_instance_id()` (`game/features/guard/guard.gd:54`), он разный от запуска к запуску | Точки поиска не воспроизводятся |
-| 10 | Вариант F `kit_original` «в работе» (`docs/open_questions.md:63`); кит описан как готовый для Godot (`docs/art/facade_kit.md:266`) | `kit_original.glb` не используется ни одной сценой, в списке вариантов его нет (`art_variant_builder.gd:33-40`) | Интеграция не начата |
-| 11 | «У каждой генерации есть `provenance.json`» (`docs/research/higgsfield_pipeline.md:39-41`) | Файлы лежат в `<staging>/higgsfield/models/*/` вне git (`.gitignore:8-9`). В репозитории только README ассета | Полное происхождение не версионируется |
-| 12 | Проверка скриптов `check_scripts.sh` (`docs/research/movement.md:737`, `docs/research/higgsfield_pipeline.md:144`) | В репозитории нет, лежит в скилле `gdscript-knowledge` | Проверка не воспроизводима из репозитория |
-| 13 | Разделы «что у нас сейчас» в `docs/research/dishonored-design.md` (например, присед 2,1 м/с на строке 115, конус и `gain` на строках 37-39) | Числа в TOML уже другие | Исследование описывает код до правок |
-| 14 | «Числа маршрутов привязаны к текущим правилам» (`docs/levels/harbor_district.md:226-228`) | Привязка держится только тестом, а пропы G — комментарием (`art_variant_builder.gd:46-49`) | См. раздел 4, п. 6 |
-| 15 | Таблица настроек: `player.toml` — «тело, передвижение, подкат, ступени, камера, ощущения камеры, заметность» (`README.md:93`) | Ещё секции `[direction]` и `[fall_damage]` (`game/data/tuning/player.toml:35`, `50`) | Таблица неполная |
-| 16 | Маршруты гавани: «рывком на рыбный склад (6)», «эстакада (3.5) → рывок на таможенный склад», «Рывок на лавку (6)» (`docs/levels/harbor_district.md:66-67`, `72-73`, `80`) | С Р40 рывок поднимает ступни не выше 5 м: на эти крыши — вис на краю и подъём (`game/tests/harbor_level_tests.gd:43,61,83`) | Документ не говорит о висе |
-| 17 | Комментарий теста: «в приседе 1,1 м — можно» (`game/tests/run_tests.gd:16`) | Рост в приседе 1,2 м (`game/data/tuning/player.toml:7`) | Комментарий устарел |
+| # | Документ | Код | Расхождение | Статус |
+|---|---|---|---|---|
+| 1 | «ядро: 143 юнит-теста» (`README.md:107`) | 181 `#[test]` в `stealth_core` после `bdd3a30` | Число снова устарело | **Закрыто в М3:** число в README — по факту прогона: 222 теста `stealth_core` |
+| 2 | «Анимаций … пока нет» (`README.md:148`) | `AnimationTree` и анимация смерти у охраны (`game/features/guard/guard_visual.gd:24,81`) | Устарело | **Закрыто в М3:** README называет модель и анимации охраны |
+| 3 | `level_kit/` — «Block — коробка» (`README.md:136`), в структуре только `demo_district` (`README.md:138`) | В `level_kit` ещё `ArtVariant`, `ArtVariantSwitcher`, `KitAssembler`, `KitPiece`, `LampPreset`, `PropFixture`; есть `harbor_district` | Структура устарела | **Закрыто в М3:** структура README по факту |
+| 4 | Миссия «смотритель Грейвз» описана как основная (`README.md:66-78`) | Главная сцена проекта — гавань (`game/project.godot:9`) | Неясно, какой уровень основной | **Закрыто в М3:** README: главная сцена — гавань, демо-квартал — `main.tscn`. Замена демо-квартала полигоном — М12 (А1) |
+| 5 | «Слой gdext не содержит правил» (`docs/architecture.md:23-24`, `gdx/lib.rs:10`) | Правила обнаружения тел и класс неизвестного шума в директоре (`gdx/director.rs:225-239,431-440`) | Принцип нарушен | Документ — **закрыто в М3** (`docs/architecture.md` называет нарушение). Код — М13 |
+| 6 | «Новый уровень — собрать сцену из Block» (`docs/architecture.md:137-139`) | Гавань собирается генератором, ручные правки перезаписываются (`docs/levels/harbor_district.md:200-201`) | Путь через генератор в архитектуре не описан | **Закрыто в М3:** `docs/architecture.md`, «Новый уровень» — два пути и ссылки на ADR-0001…0003 |
+| 7 | В схеме слоёв нет инструментов и вариантов оформления (`docs/architecture.md:5-21`) | Генераторы, `ArtVariantSwitcher`, Blender-кит | Схема неполная | **Закрыто в М3:** инструменты и варианты оформления в схеме, ссылка на ADR-0005 |
+| 8 | ГСЧ: «своё зерно у каждого охранника: поведение воспроизводимо в тестах и повторах» (`core/rng.rs:3`) | Зерно — `get_instance_id()` (`game/features/guard/guard.gd:54`), он разный от запуска к запуску | Точки поиска не воспроизводятся | Не в М3 (меняет поведение): зерно из данных — М10в |
+| 10 | Вариант F `kit_original` «в работе» (`docs/open_questions.md:63`); кит описан как готовый для Godot (`docs/art/facade_kit.md:266`) | `kit_original.glb` не используется ни одной сценой, в списке вариантов его нет (`art_variant_builder.gd:33-40`) | Интеграция не начата | Закрыто до М3 сессией уровня: вариант F в `VARIANTS` и в `harbor_district.tscn`, строки в `open_questions.md` больше нет (проверено в М3) |
+| 11 | «У каждой генерации есть `provenance.json`» (`docs/research/higgsfield_pipeline.md:39-41`) | Файлы лежат в `<staging>/higgsfield/models/*/` вне git (`.gitignore:8-9`). В репозитории только README ассета | Полное происхождение не версионируется | Не в М3: М4 |
+| 12 | Проверка скриптов `check_scripts.sh` (`docs/research/movement.md:737`, `docs/research/higgsfield_pipeline.md:144`) | В репозитории нет, лежит в скилле `gdscript-knowledge` | Проверка не воспроизводима из репозитория | Закрыто в М0: `tools/check_scripts.sh` в репозитории (проверено в М3) |
+| 13 | Разделы «что у нас сейчас» в `docs/research/dishonored-design.md` (например, присед 2,1 м/с на строке 115, конус и `gain` на строках 37-39) | Числа в TOML уже другие | Исследование описывает код до правок | Не в М3: документ сессии исследований — передано ей |
+| 14 | «Числа маршрутов привязаны к текущим правилам» (`docs/levels/harbor_district.md:226-228`) | Привязка держится только тестом, а пропы G — комментарием (`art_variant_builder.gd:46-49`) | См. раздел 4, п. 6 | Не в М3: маршруты переезжают в данные — М10 |
+| 15 | Таблица настроек: `player.toml` — «тело, передвижение, подкат, ступени, камера, ощущения камеры, заметность» (`README.md:93`) | Ещё секции `[direction]` и `[fall_damage]` (`game/data/tuning/player.toml:35`, `50`) | Таблица неполная | Закрыто до М3: таблица README уже называет `[direction]` и `[fall_damage]` (проверено в М3) |
+| 16 | Маршруты гавани: «рывком на рыбный склад (6)», «эстакада (3.5) → рывок на таможенный склад», «Рывок на лавку (6)» (`docs/levels/harbor_district.md:66-67`, `72-73`, `80`) | С Р40 рывок поднимает ступни не выше 5 м: на эти крыши — вис на краю и подъём (`game/tests/harbor_level_tests.gd:43,61,83`) | Документ не говорит о висе | Не в М3: документ сессии уровня — передано ей |
+| 17 | Комментарий теста: «в приседе 1,1 м — можно» (`game/tests/run_tests.gd:16`) | Рост в приседе 1,2 м (`game/data/tuning/player.toml:7`) | Комментарий устарел | **Закрыто в М3:** комментарий ссылается на `crouch_height` (1,2 м) |
 
 ---
 

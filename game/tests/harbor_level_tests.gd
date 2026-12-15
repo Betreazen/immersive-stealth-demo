@@ -19,8 +19,6 @@ const HEIGHT_TOLERANCE := 0.08
 const PATH_END_TOLERANCE := 0.8
 ## Две точки на Таможенной улице: путь между ними есть, когда навигация готова.
 const NAV_PROBE: Array[Vector3] = [Vector3(1.5, 0, 20), Vector3(1.5, 0, -10)]
-## Слой «world» (project.godot, 3d_physics/layer_1): лучи пола и линии взгляда бьют только по геометрии уровня.
-const WORLD_LAYER_MASK := 1
 
 ## Линия взгляда О4 «цель видна со старта» (проверка 8 ADR-0003, harbor_selfcheck.md §5.1).
 ## Когда гавань переедет в данные, шаг выборки и высота головы станут полями записи
@@ -257,7 +255,7 @@ func test_target_visible_from_spawn() -> bool:
 	seen_by_segment.fill(0)
 	for i in samples.size():
 		var head := samples[i] + Vector3(0, SIGHTLINE_HEAD_HEIGHT, 0)
-		var query := PhysicsRayQueryParameters3D.create(eye, head, WORLD_LAYER_MASK)
+		var query := PhysicsRayQueryParameters3D.create(eye, head, PhysicsLayers.WORLD)
 		if space.intersect_ray(query).is_empty():
 			seen += 1
 			# Точки идут через равный шаг, поэтому доля пути до точки — i / (n − 1); последняя точка
@@ -475,7 +473,7 @@ func _sample_path(path: PackedVector3Array, step: float) -> PackedVector3Array:
 
 func _floor_below(main: Main, feet: Vector3) -> float:
 	var space := main.context.player.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.5, feet + Vector3.DOWN * 1.0, WORLD_LAYER_MASK)
+	var query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.5, feet + Vector3.DOWN * 1.0, PhysicsLayers.WORLD)
 	query.exclude = main.context.player.exclusions()
 	var hit := space.intersect_ray(query)
 	return (hit[&"position"] as Vector3).y if not hit.is_empty() else -INF

@@ -651,8 +651,8 @@ func _build_mission_points() -> void:
 	extraction.name = "Extraction"
 	extraction.set_script(load("res://features/mission/extraction_zone.gd"))
 	extraction.position = Vector3(-4, 0, 42)
-	extraction.collision_layer = 16
-	extraction.collision_mask = 2
+	extraction.collision_layer = PhysicsLayers.TRIGGERS
+	extraction.collision_mask = PhysicsLayers.PLAYER
 	extraction.monitorable = false
 	_add(_root, extraction)
 	var shape := CollisionShape3D.new()

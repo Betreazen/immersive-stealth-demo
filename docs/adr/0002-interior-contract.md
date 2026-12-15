@@ -76,8 +76,10 @@
 ### Слои физики
 
 Слои берутся только из одного места: `game/core/physics_layers.gd` (константы с именами из
-`project.godot`: `world`, `player`, `actors`, `bodies`, `triggers`). Голые числа масок в сценах и
-коде запрещены — это закрывает дублирование из `current_state.md` §5 п. 2.
+`project.godot`: `world`, `player`, `actors`, `bodies`, `triggers`). Голые числа масок в коде
+запрещены — это закрывает дублирование из `current_state.md` §5 п. 2. Сцены `.tscn` хранят маски
+числами (формат Godot, в редакторе слои видны по именам); эти числа сверяет с таблицей тест
+`game/tests/gut/core/test_physics_layers.gd` (сделано в М3).
 
 ### Тестовая сцена
 
