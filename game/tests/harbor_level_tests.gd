@@ -19,6 +19,21 @@ const HEIGHT_TOLERANCE := 0.08
 const PATH_END_TOLERANCE := 0.8
 ## Две точки на Таможенной улице: путь между ними есть, когда навигация готова.
 const NAV_PROBE: Array[Vector3] = [Vector3(1.5, 0, 20), Vector3(1.5, 0, -10)]
+## Слой «world» (project.godot, 3d_physics/layer_1): лучи пола и линии взгляда бьют только по геометрии уровня.
+const WORLD_LAYER_MASK := 1
+
+## Линия взгляда О4 «цель видна со старта» (проверка 8 ADR-0003, harbor_selfcheck.md §5.1).
+## Когда гавань переедет в данные, шаг выборки и высота головы станут полями записи
+## routes.toml [[sightlines]], а порог доли и число частей пути — коридором в metrics.toml уровня.
+const SIGHTLINE_TARGET := "HarbourmasterVane"
+## Шаг выборки точек вдоль пути цели, м.
+const SIGHTLINE_SAMPLE_STEP := 1.0
+## Голова цели над полом её маршрута, м.
+const SIGHTLINE_HEAD_HEIGHT := 1.7
+## Голова должна быть видна не меньше чем из этой доли точек.
+const SIGHTLINE_MIN_VISIBLE_FRACTION := 0.5
+## Путь по длине делится на столько частей; в каждой нужна хотя бы одна видимая точка.
+const SIGHTLINE_SEGMENTS := 3
 
 ## Шаг маршрута: [вид, точка ступней, второй аргумент, ожидаемая высота ступней].
 ## walk  — путь по навмеши от точки до второй точки (земля, пандусы, крыши);
@@ -219,20 +234,44 @@ func test_player_spawn_stands_on_floor() -> bool:
 	return true
 
 
-## «Цель видна со старта»: луч от глаз игрока в точке появления до головы цели хотя бы в одной
-## точке её маршрута не задевает геометрию уровня.
+## «Цель видна со старта» (О4): от глаз игрока в точке появления до головы цели в точках вдоль
+## её открытого пути (_forward_path, каждые SIGHTLINE_SAMPLE_STEP м) пускается луч по геометрии
+## уровня. Голова должна быть видна не меньше чем из SIGHTLINE_MIN_VISIBLE_FRACTION точек и хотя бы
+## из одной точки в каждой из SIGHTLINE_SEGMENTS равных по длине частей пути.
 func test_target_visible_from_spawn() -> bool:
 	var main := await _boot()
 	var eye := main.level.player_spawn.global_position + Vector3(0, main.context.config.body().stand_eye_height, 0)
-	var target := _guard(main, "HarbourmasterVane")
+	var target := _guard(main, SIGHTLINE_TARGET)
+	var route := PackedVector3Array()
+	for point in target.patrol_route.points():
+		route.append(point.global_position)
+	var samples := _sample_path(_forward_path(route), SIGHTLINE_SAMPLE_STEP)
+	_check(samples.size() >= SIGHTLINE_SEGMENTS, "у %s путь не короче %d точек выборки, есть %d"
+			% [SIGHTLINE_TARGET, SIGHTLINE_SEGMENTS, samples.size()])
+	if samples.size() < SIGHTLINE_SEGMENTS:
+		return true
 	var space := main.context.player.get_world_3d().direct_space_state
 	var seen := 0
-	for point in target.patrol_route.points():
-		var head := point.global_position + Vector3(0, 1.7, 0)
-		var query := PhysicsRayQueryParameters3D.create(eye, head, 1)
+	var seen_by_segment: Array[int] = []
+	seen_by_segment.resize(SIGHTLINE_SEGMENTS)
+	seen_by_segment.fill(0)
+	for i in samples.size():
+		var head := samples[i] + Vector3(0, SIGHTLINE_HEAD_HEIGHT, 0)
+		var query := PhysicsRayQueryParameters3D.create(eye, head, WORLD_LAYER_MASK)
 		if space.intersect_ray(query).is_empty():
 			seen += 1
-	_check(seen > 0, "голова цели видна от точки появления хотя бы с одной точки маршрута")
+			# Точки идут через равный шаг, поэтому доля пути до точки — i / (n − 1); последняя точка
+			# лежит на границе и уходит в последнюю часть.
+			var part := int(float(i) * SIGHTLINE_SEGMENTS / (samples.size() - 1))
+			seen_by_segment[mini(part, SIGHTLINE_SEGMENTS - 1)] += 1
+	var fraction := float(seen) / samples.size()
+	print("    [%s] О4: голова цели видна из %d из %d точек (%.0f %%), по частям пути: %s"
+			% [_variant_name, seen, samples.size(), fraction * 100.0, seen_by_segment])
+	_check(fraction >= SIGHTLINE_MIN_VISIBLE_FRACTION, "голова цели видна из %.0f %% точек пути, нужно не меньше %.0f %%"
+			% [fraction * 100.0, SIGHTLINE_MIN_VISIBLE_FRACTION * 100.0])
+	for part in SIGHTLINE_SEGMENTS:
+		_check(seen_by_segment[part] > 0, "в части %d из %d пути цели голова не видна ни из одной точки"
+				% [part + 1, SIGHTLINE_SEGMENTS])
 	return true
 
 
@@ -401,9 +440,42 @@ func _has_path(guard: Guard, from: Vector3, to: Vector3) -> bool:
 	return path.size() >= 2 and path[path.size() - 1].distance_to(to) <= PATH_END_TOLERANCE
 
 
+## Открытый путь патруля для линии взгляда: от первой точки маршрута до последней (harbor_selfcheck.md §6).
+## Охрана обходит маршрут по кругу (GuardBrain: route_index = (route_index + 1) % len). Если круг —
+## ход «туда-обратно» (вторая половина повторяет первую в обратном порядке; маршрут из двух точек
+## всегда такой), берётся только ход туда: обратный ход прошёл бы те же места и удвоил их вес.
+func _forward_path(route: PackedVector3Array) -> PackedVector3Array:
+	@warning_ignore("integer_division")
+	var turn := route.size() / 2  # дальняя точка хода «туда-обратно»
+	for j in range(1, route.size() - turn):
+		if not route[turn + j].is_equal_approx(route[turn - j]):
+			return route
+	return route.slice(0, turn + 1)
+
+
+## Точки через каждые step метров вдоль открытой ломаной, начиная с первой вершины. Последняя
+## вершина попадает в выборку, если длина пути кратна шагу.
+func _sample_path(path: PackedVector3Array, step: float) -> PackedVector3Array:
+	const LENGTH_EPSILON := 0.001  # погрешность накопленной длины, м
+	assert(step > LENGTH_EPSILON, "шаг выборки должен быть больше нуля")
+	var samples := PackedVector3Array()
+	if path.is_empty():
+		return samples
+	samples.append(path[0])
+	var offset := step  # где на текущем отрезке лежит следующая точка выборки
+	for i in range(1, path.size()):
+		var from := path[i - 1]
+		var length := from.distance_to(path[i])
+		while offset <= length + LENGTH_EPSILON:
+			samples.append(from.lerp(path[i], minf(offset / length, 1.0)))
+			offset += step
+		offset -= length
+	return samples
+
+
 func _floor_below(main: Main, feet: Vector3) -> float:
 	var space := main.context.player.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.5, feet + Vector3.DOWN * 1.0, 1)
+	var query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.5, feet + Vector3.DOWN * 1.0, WORLD_LAYER_MASK)
 	query.exclude = main.context.player.exclusions()
 	var hit := space.intersect_ray(query)
 	return (hit[&"position"] as Vector3).y if not hit.is_empty() else -INF

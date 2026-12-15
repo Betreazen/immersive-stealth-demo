@@ -500,12 +500,12 @@ func _build_plaza() -> void:
 
 func _build_compound() -> void:
 	var compound := _group(_navigation, "Compound")
-	# Стены усадьбы 4.5 м. Ворота 5 × 4.5 м под надвратной башней (крыша 6 м).
+	# Стены усадьбы 4.5 м. Ворота — проём 5 м без перемычки, столбы вровень со стеной: над ними идёт
+	# линия взгляда от старта на цель (harbor_selfcheck.md §6, тест test_target_visible_from_spawn).
 	_box(compound, "WallSouthWest", Vector3(-27, 0, -25), Vector3(-4, 4.5, -24), &"stone")
 	_box(compound, "WallSouthEast", Vector3(4, 0, -25), Vector3(26, 4.5, -24), &"stone")
-	_box(compound, "GatePillarWest", Vector3(-4, 0, -25.5), Vector3(-2.5, 6, -23.5), &"brick")
-	_box(compound, "GatePillarEast", Vector3(2.5, 0, -25.5), Vector3(4, 6, -23.5), &"brick")
-	_box(compound, "GateLintel", Vector3(-2.5, 4.5, -25.5), Vector3(2.5, 6, -23.5), &"brick")
+	_box(compound, "GatePillarWest", Vector3(-4, 0, -25.5), Vector3(-2.5, 4.5, -23.5), &"brick")
+	_box(compound, "GatePillarEast", Vector3(2.5, 0, -25.5), Vector3(4, 4.5, -23.5), &"brick")
 	_box(compound, "WallWestNorth", Vector3(-27, -3, -63), Vector3(-26, 4.5, -37), &"stone")
 	# Шлюз: поднятый щит оставляет над дном канала лаз 1.4 м — только в приседе.
 	_box(compound, "SluiceGate", Vector3(-27, -1.6, -37), Vector3(-26, 4.5, -32), &"rust")
@@ -513,6 +513,7 @@ func _build_compound() -> void:
 	_box(compound, "WallEastNorth", Vector3(25, 0, -63), Vector3(26, 4.5, -34), &"stone")
 	_box(compound, "ServantsGateLintel", Vector3(25, 3, -34), Vector3(26, 4.5, -31), &"stone")
 	_box(compound, "WallEastSouth", Vector3(25, 0, -31), Vector3(26, 4.5, -25), &"stone")
+	# Створка: модель 2.92 м × 1.5 = 4.38 м — не выше столбов, иначе закроет линию взгляда на цель.
 	_prop(POLY + "models/large_iron_gate/large_iron_gate_1k.gltf", Vector3(-2.4, 0, -23.9), -110.0, Vector3(0.85, 1.5, 1.0))
 
 	# Особняк: каменный цоколь до уровня террасы, два жилых этажа над ним, часовая башня.

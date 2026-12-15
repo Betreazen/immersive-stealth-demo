@@ -129,7 +129,7 @@ const WALL_LANTERNS: Array[Array] = [
 ]
 ## Свет без модели: [пресет, точка, тень].
 const OPEN_LIGHTS: Array[Array] = [
-	[&"gate", Vector3(0, 6.7, -22.9), true],
+	[&"gate", Vector3(-3.25, 5.2, -22.9), true],  # ворота: над западным столбом (перемычки нет)
 	[&"terrace", Vector3(0, 7.0, -45.2), true],
 	[&"terrace_side", Vector3(-7, 6.2, -45.5), false],
 	[&"terrace_side", Vector3(7, 6.2, -45.5), false],
