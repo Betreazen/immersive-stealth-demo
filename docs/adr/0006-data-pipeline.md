@@ -61,7 +61,8 @@ pub struct GameTuning { pub player: PlayerTuning, pub perception: PerceptionTuni
 
 ### Доступ из GDScript
 
-Ручные «виды» на каждое поле убираются. `GameConfig.get(path) -> Variant` отдаёт значение по пути
+Ручные «виды» на каждое поле убираются. `GameConfig.value(path) -> Variant` отдаёт значение по пути (не `get`: это имя затеняло бы
+`Object.get` Godot и ломало рефлексию и двойники GUT)
 (`"player.locomotion.walk_speed"`), `GameConfig.section(path) -> Dictionary` — раздел целиком. Тест
 при запуске проверяет, что все пути, которые запрашивает GDScript, существуют: в каждом скрипте
 пути объявлены константами вверху файла, тест их собирает.
