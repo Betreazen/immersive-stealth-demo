@@ -18,10 +18,23 @@
 │   locomotion, view_feel, noise, takedown, scheduler                  │
 └──────────────────────────────────────────────────────────────────────┘
             ▲ все числа: game/data/tuning/*.toml
+  tools (генераторы уровней, кит Blender, проверки) — сбоку: читают данные, зовут gdext
 ```
 
 Зависимости идут только вниз. Ядро не знает о Godot, а слой gdext не содержит правил: он переводит
-типы и даёт ядру доступ к физике.
+типы и даёт ядру доступ к физике. Сейчас принцип нарушен в двух местах `StealthDirector`
+(обнаружение тел и класс неизвестного шума, `gdx/director.rs`); их перенос в ядро — шаг миграции
+М13 (`docs/architecture/migration_plan.md`).
+
+Сбоку от этих слоёв стоят **инструменты**: генератор гавани и сборщик вариантов оформления
+(`game/levels/harbor_district/tools/`), сборка фасадного кита в Blender (`tools/blender/`), проверки
+(`tools/check.sh`, `tools/check_scripts.sh`). Они могут читать данные и звать gdext, игра от них во
+время работы не зависит. Варианты оформления переключает `ArtVariantSwitcher`
+(`game/features/level_kit/`): он меняет только вид, не коллизии и не навигацию. Полная схема слоёв,
+модулей и правил зависимостей — [ADR-0005](adr/0005-layers-and-dependencies.md).
+
+Слои физики (маски столкновений) берутся из одной таблицы `PhysicsLayers`
+(`game/core/physics_layers.gd`) с именами из `project.godot` (ADR-0002, «Слои физики»).
 
 ## Кадр игры
 
@@ -148,9 +161,15 @@ Godot. Правила телепорта (встать / повиснуть / у
 - **Новый шум.** Добавить вариант в `NoiseEvent` (ядро), радиус в `noise.toml` → `[events]` и класс
   угрозы (`minor` или `major`) в `[threat]`.
   Валидатор потребует и то, и другое. Вызов: `context.stealth.emit_event(&"имя", позиция)`.
-- **Новый уровень.** Собрать сцену с корнем `Level` (скрипт `levels/demo_district/level.gd`):
-  геометрия из `Block` внутри `NavigationRegion3D` (`%Navigation`), персонажи и маршруты в `%Actors`,
-  `PlayerSpawn` и `ExtractionZone`. Указать сцену в `Main.level_scene`.
+- **Новый уровень.** Сейчас есть два пути. Вручную, как `demo_district`: сцена с корнем `Level`
+  (скрипт `levels/demo_district/level.gd`), геометрия из `Block` внутри `NavigationRegion3D`
+  (`%Navigation`), персонажи и маршруты в `%Actors`, `PlayerSpawn` и `ExtractionZone`; сцена
+  указывается в `Main.level_scene`. Генератором, как «Солёная гавань»: сцену пишет скрипт
+  `levels/harbor_district/tools/build_harbor_district.gd`, ручные правки в ней перезаписываются
+  (`docs/levels/harbor_district.md`, «Как пересобрать»). Целевой путь — уровень как данные TOML и
+  общий сборщик: формат данных — [ADR-0001](adr/0001-level-data-format.md), контракт интерьера —
+  [ADR-0002](adr/0002-interior-contract.md), сборка, навигация и проверки —
+  [ADR-0003](adr/0003-level-build-and-navigation.md); переход — шаги миграции М8–М12.
 - **Новое действие игрока.** Новое состояние наследуется от `PlayerState`. Параметры задаются
   методом `setup()`, переход — `player.change_state()`.
 - **Новая задача миссии.** Вариант в `ObjectiveDefinition.Kind` и проверка в
