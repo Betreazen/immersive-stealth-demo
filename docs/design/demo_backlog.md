@@ -286,6 +286,7 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   как провала нет — обнаружение ведёт к бою, Р2).
 - **TOML:** новый `game/data/tuning/mission.toml` → `[saves] quicksave_slots = 1`,
   `autosave_slots`.
+- **Автоточки (Р71):** не срабатывают в бою и 1 с после него.
 - **Тесты:** юнит `roundtrip_keeps_brain_decisions` (сохранили → загрузили → следующий `think`
   совпадает), `quicksave_refused_during_alarm`, `rng_state_roundtrip`; интеграция
   `test_checkpoint_restores_guards_and_player`, `test_quicksave_refused_when_guard_alerted`.
@@ -607,11 +608,20 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   и углу (без физических хитбоксов).
 - **TOML:** новый `combat.toml`: `[player]`, `[guards.guard.attacks.fast]`,
   `[guards.guard.attacks.heavy]`, `[parry]`, `[tokens]`.
+- **Числа и поведение (Р71, Р72):** парирование — окно 0,2 с, затем блок держится сам 0,3 с,
+  охранник открыт 1 с; быстрый удар 1,7–2,5 м, ±40°, пауза 0,3–0,5 с, блокируется; сильный (выпад)
+  3–5 м, упреждение 0,8 с, пауза 0,5–1 с, не блокируется — только парировать или отойти (до решения
+  о пинке, раздел 4.8 решений); бьют не больше 2, в ближнем кольце не больше 3, остальные до 8 м;
+  общие паузы отряда — быстрые 2 с, сильные 1 с; серия 2–3 удара, отдых 2,5–3,5 с; здоровье героя
+  70, охранника 40; клинок 10, удар охраны 15; блок гасит быстрый удар и отталкивает героя; охранник
+  блокирует удар спереди (±60°) с шансом 0,3, без контратаки.
 - **Шум боя (Р41):** `combat_clash` — мажорный, 12 м, при блоке, парировании и попадании
   клинком; замах и промах не шумят.
 - **Тесты:** юнит `parry_in_window_opens_guard`, `late_parry_takes_damage`,
-  `block_reduces_fast_attack`, `only_max_attackers_strike`, `opened_guard_accepts_finisher`,
-  `clash_emits_major_noise`, `whiff_is_silent`.
+  `block_stops_fast_attack`, `heavy_attack_breaks_block`, `parry_holds_block_after_window`,
+  `only_max_attackers_strike`, `squad_cooldown_closes_attack_kind`, `series_then_rest`,
+  `guard_blocks_frontal_strike_sometimes`, `guard_never_blocks_from_behind`,
+  `opened_guard_accepts_finisher`, `clash_emits_major_noise`, `whiff_is_silent`.
 - **Приёмка:** симуляция в тесте «1×1 по скрипту парирования — игрок выживает; 1×3 — нет».
 
 ### Т27. Бой: исполнение — L, обяз.
