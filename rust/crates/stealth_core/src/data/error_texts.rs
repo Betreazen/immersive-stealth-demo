@@ -1,357 +1,325 @@
 //! Эталон текстов ошибок настроек (М9а).
 //!
-//! Каждый случай портит одну строку поставляемого TOML (в памяти) и сверяет полный текст ошибки с
-//! константой, снятой на коде до разбиения `config.rs` на модули доменов. Тексты — часть интерфейса
-//! для геймдизайнера: перенос кода и замена ручных проверок помощниками `Scope` их не меняют.
+//! Тексты — интерфейс для геймдизайнера: перенос кода и замена ручных проверок помощниками `Scope`
+//! их не меняют. Тест не зависит от поставляемых чисел и комментариев в TOML:
+//! - ошибки проверки — поставляемые настройки, одно поле (или оба участника связи) меняется в коде,
+//!   полный текст ошибки сверяется с константой;
+//! - ошибки разбора — дерево поставляемых настроек портится и записывается обратно в TOML; сверяются
+//!   начало текста и ключевая часть сообщения `toml`/`serde`, без номеров строк и цитат.
 
 use crate::config::GameTuning;
 use crate::error::ConfigError;
 use crate::test_support::{shipped_tuning_dir, tuning};
 
-/// Одна порча: в файле домена `domain` первое вхождение `from` заменяется на `to`.
-struct Case {
-    name: &'static str,
-    domain: &'static str,
-    from: &'static str,
-    to: &'static str,
-    expected: &'static str,
-}
-
-const fn case(
-    name: &'static str,
-    domain: &'static str,
-    from: &'static str,
-    to: &'static str,
-    expected: &'static str,
-) -> Case {
-    Case {
-        name,
-        domain,
-        from,
-        to,
-        expected,
-    }
-}
-
-fn read_shipped(domain: &str) -> String {
-    std::fs::read_to_string(shipped_tuning_dir().join(format!("{domain}.toml"))).unwrap()
-}
-
-/// Текст ошибки загрузки, если в домене `domain` заменить `from` на `to`.
-fn error_text(domain: &str, from: &str, to: &str) -> String {
-    let result = GameTuning::load_with(|d| {
-        let text = read_shipped(d);
-        if d != domain {
-            return Ok(text);
-        }
-        assert!(text.contains(from), "в {domain}.toml нет «{from}»");
-        Ok(text.replacen(from, to, 1))
-    });
-    match result {
-        Ok(_) => panic!("{domain}: «{from}» → «{to}»: ожидалась ошибка"),
-        Err(e) => e.to_string(),
-    }
-}
-
-/// Ошибки разбора: неизвестное поле, нет поля, не число, неизвестное значение перечисления.
-const PARSE: &[Case] = &[
-    case(
-        "неизвестное поле",
-        "simulation",
-        "max_sensor_updates_per_tick = 8",
-        "max_sensor_updates_per_tick = 8\nsensor_upadte_hz = 3.0",
-        "ошибка в файле настроек «simulation»: TOML parse error at line 6, column 1\n  |\n6 | sensor_upadte_hz = 3.0     # потолок обновлений за один физический кадр\n  | ^^^^^^^^^^^^^^^^\nunknown field `sensor_upadte_hz`, expected `sensor_update_hz` or `max_sensor_updates_per_tick`\n",
-    ),
-    case(
-        "нет поля",
-        "player",
-        "\nwalk_speed = 4.0",
-        "\n",
-        "ошибка в файле настроек «player»: TOML parse error at line 12, column 1\n   |\n12 | [locomotion]\n   | ^^^^^^^^^^^^\nmissing field `walk_speed`\n",
-    ),
-    case(
-        "не число",
-        "player",
-        "\nwalk_speed = 4.0",
-        "\nwalk_speed = \"быстро\"",
-        "ошибка в файле настроек «player»: TOML parse error at line 15, column 14\n   |\n15 | walk_speed = \"быстро\"              # обычный ход: режим по умолчанию, без кнопок\n   |              ^^^^^^^^^^^^^^\ninvalid type: string \"быстро\", expected f32\n",
-    ),
-    case(
-        "дробное вместо целого",
-        "simulation",
-        "max_sensor_updates_per_tick = 8",
-        "max_sensor_updates_per_tick = 8.5",
-        "ошибка в файле настроек «simulation»: TOML parse error at line 5, column 31\n  |\n5 | max_sensor_updates_per_tick = 8.5     # потолок обновлений за один физический кадр\n  |                               ^^^\ninvalid type: floating point `8.5`, expected u32\n",
-    ),
-    case(
-        "неизвестный класс угрозы",
-        "noise",
-        "footstep = \"minor\"",
-        "footstep = \"tiny\"",
-        "ошибка в файле настроек «noise»: TOML parse error at line 38, column 12\n   |\n38 | footstep = \"tiny\"\n   |            ^^^^^^\nunknown variant `tiny`, expected `minor` or `major`\n",
-    ),
-];
-
-/// Ошибки проверки диапазонов внутри домена.
-const RANGES: &[Case] = &[
-    case(
-        "positive",
-        "simulation",
-        "sensor_update_hz = 12.0",
-        "sensor_update_hz = 0.0",
-        "недопустимые настройки:\n  - simulation.perception.sensor_update_hz: должно быть > 0, сейчас 0",
-    ),
-    case(
-        "non_negative",
-        "player",
-        "coyote_time = 0.12",
-        "coyote_time = -0.1",
-        "недопустимые настройки:\n  - player.locomotion.coyote_time: должно быть ≥ 0, сейчас -0.1",
-    ),
-    case(
-        "unit",
-        "noise",
-        "occlusion_factor = 0.45",
-        "occlusion_factor = 1.5",
-        "недопустимые настройки:\n  - noise.propagation.occlusion_factor: должно быть в [0, 1], сейчас 1.5",
-    ),
-    case(
-        "open_unit",
-        "player",
-        "landing_brake = 0.4",
-        "landing_brake = 1.0",
-        "недопустимые настройки:\n  - player.locomotion.landing_brake: должно быть в (0, 1), сейчас 1",
-    ),
-    case(
-        "angle",
-        "player",
-        "fov_deg = 85.0",
-        "fov_deg = 400.0",
-        "недопустимые настройки:\n  - player.camera.fov_deg: угол должен быть в (0, 179]°, сейчас 400",
-    ),
-    case(
-        "less",
-        "player",
-        "ground_accel_rate = 10.0",
-        "ground_accel_rate = 8.0",
-        "недопустимые настройки:\n  - player.locomotion.ground_accel_rate: должно быть > ground_friction (8 ≥ 8)",
-    ),
-    case(
-        "ordered",
-        "abilities",
-        "max_rise = 5.0",
-        "max_rise = 0.5",
-        "недопустимые настройки:\n  - abilities.blink.max_rise: должно быть ≥ max_air_rise (1 > 0.5)",
-    ),
-    case(
-        "угол в [0, 180]",
-        "player",
-        "max_steer_deg = 45.0",
-        "max_steer_deg = 200.0",
-        "недопустимые настройки:\n  - player.slide.max_steer_deg: должно быть в [0, 180]°, сейчас 200",
-    ),
-    case(
-        "множитель в (0, 1]",
-        "player",
-        "\nwalk_side = 0.7",
-        "\nwalk_side = 1.5",
-        "недопустимые настройки:\n  - player.direction.walk_side: должно быть в (0, 1], сейчас 1.5",
-    ),
-    case(
-        "конечное число",
-        "player",
-        "crouch_fov_add_deg = -2.0",
-        "crouch_fov_add_deg = nan",
-        "недопустимые настройки:\n  - player.view.crouch_fov_add_deg: должно быть конечным числом",
-    ),
-    case(
-        "степень рывка ≥ 1",
-        "abilities",
-        "travel_ease_power = 3.0",
-        "travel_ease_power = 0.5",
-        "недопустимые настройки:\n  - abilities.blink.travel_ease_power: должно быть ≥ 1, сейчас 0.5",
-    ),
-    case(
-        "степень рывка не NaN",
-        "abilities",
-        "travel_ease_power = 3.0",
-        "travel_ease_power = nan",
-        "недопустимые настройки:\n  - abilities.blink.travel_ease_power: должно быть ≥ 1, сейчас NaN",
-    ),
-    case(
-        "степень подъёма ≥ 1",
-        "abilities",
-        "rise_ease_power = 2.5",
-        "rise_ease_power = 0.5",
-        "недопустимые настройки:\n  - abilities.mantle.rise_ease_power: должно быть ≥ 1, сейчас 0.5",
-    ),
-    case(
-        "степень подтягивания ≥ 1",
-        "abilities",
-        "snap_ease_power = 2.0",
-        "snap_ease_power = 0.5",
-        "недопустимые настройки:\n  - abilities.takedown.snap_ease_power: должно быть ≥ 1, сейчас 0.5",
-    ),
-    case(
-        "замедление проёма ≥ 1",
-        "abilities",
-        "low_opening_duration_scale = 1.5",
-        "low_opening_duration_scale = 0.5",
-        "недопустимые настройки:\n  - abilities.mantle.low_opening_duration_scale: должно быть ≥ 1, сейчас 0.5",
-    ),
-    case(
-        "замедление проёма конечно",
-        "abilities",
-        "low_opening_duration_scale = 1.5",
-        "low_opening_duration_scale = inf",
-        "недопустимые настройки:\n  - abilities.mantle.low_opening_duration_scale: должно быть ≥ 1, сейчас inf",
-    ),
-    case(
-        "допуск высоты против зазора",
-        "abilities",
-        "height_tolerance = 0.005",
-        "height_tolerance = 0.02",
-        "недопустимые настройки:\n  - abilities.mantle.height_tolerance: должно быть < ledge.surface_skin (0.02 ≥ 0.02)",
-    ),
-    case(
-        "пустой список состояний",
-        "abilities",
-        "allowed_states = [\"unaware\", \"suspicious\"]",
-        "allowed_states = []",
-        "недопустимые настройки:\n  - abilities.takedown.allowed_states: список пуст: тихое убийство станет невозможным",
-    ),
-    case(
-        "целое ≥ 1",
-        "simulation",
-        "max_sensor_updates_per_tick = 8",
-        "max_sensor_updates_per_tick = 0",
-        "недопустимые настройки:\n  - simulation.perception.max_sensor_updates_per_tick: должно быть ≥ 1",
-    ),
-    case(
-        "нет точек цели",
-        "perception",
-        "samples = { Torso = 1.0 }",
-        "samples = {}",
-        "недопустимые настройки:\n  - perception.targets.body.samples: нужна хотя бы одна точка",
-    ),
-    case(
-        "вес точки цели",
-        "perception",
-        "samples = { Torso = 1.0 }",
-        "samples = { Torso = 0.0 }",
-        "недопустимые настройки:\n  - perception.targets.body.samples.Torso: должно быть > 0, сейчас 0",
-    ),
-    case(
-        "нет радиуса события",
-        "noise",
-        "shout = 28.0",
-        "",
-        "недопустимые настройки:\n  - noise.events: нет радиуса для события «shout»",
-    ),
-    case(
-        "нет класса угрозы",
-        "noise",
-        "footstep = \"minor\"",
-        "",
-        "недопустимые настройки:\n  - noise.threat: нет класса угрозы для шума «footstep»",
-    ),
-    case(
-        "неизвестный шум",
-        "noise",
-        "body_fall = \"major\"",
-        "body_fal = \"major\"",
-        "недопустимые настройки:\n  - noise.threat: нет класса угрозы для шума «body_fall»\n  - noise.threat: неизвестный шум «body_fal»",
-    ),
-    case(
-        "минорный потолок ниже тревоги",
-        "perception",
-        "minor_cap = 0.6 ",
-        "minor_cap = 1.0 ",
-        "недопустимые настройки:\n  - perception.profiles.guard.hearing.awareness.alert_threshold: должно быть > minor_cap (1 ≥ 1)",
-    ),
-];
-
-/// Ошибки связей между доменами и ссылок на профили.
-const LINKS: &[Case] = &[
-    case(
-        "ступень ниже уступа",
-        "player",
-        "max_height = 0.5 ",
-        "max_height = 0.6 ",
-        "недопустимые настройки:\n  - player.steps.snap_down: должно быть ≥ max_height (0.6 > 0.55)\n  - player.steps.abilities.mantle.min_height: должно быть > max_height (0.6 ≥ 0.55)",
-    ),
-    case(
-        "прыжок без шума приземления",
-        "noise",
-        "min_fall_height = 2.5",
-        "min_fall_height = 1.5",
-        "недопустимые настройки:\n  - noise.landing.min_fall_height: должно быть > player.locomotion.jump_apex (1.9763333 ≥ 1.5)",
-    ),
-    case(
-        "перемахивание рывком",
-        "abilities",
-        "vault_min_speed = 5.0",
-        "vault_min_speed = 9.0",
-        "недопустимые настройки:\n  - abilities.mantle.player.locomotion.run_speed: должно быть ≥ vault_min_speed (9 > 6.6)",
-    ),
-    case(
-        "перемахивание не ходом",
-        "abilities",
-        "vault_min_speed = 5.0",
-        "vault_min_speed = 3.0",
-        "недопустимые настройки:\n  - abilities.mantle.vault_min_speed: должно быть > player.locomotion.walk_speed (4 ≥ 3)",
-    ),
-    case(
-        "поза убийства против капсул",
-        "abilities",
-        "pose_distance = 0.9",
-        "pose_distance = 0.5",
-        "недопустимые настройки:\n  - abilities.takedown.pose_distance: должно быть ≥ 2·player.body.radius + abilities.ledge.surface_skin (0.82 > 0.5)",
-    ),
-    case(
-        "нет профиля восприятия",
-        "guards",
-        "perception = \"guard\"",
-        "perception = \"ghost\"",
-        "недопустимые настройки:\n  - guards.archetypes.guard.perception: нет профиля восприятия «ghost»",
-    ),
-    case(
-        "нет профиля поведения",
-        "guards",
-        "behaviour = \"guard\"",
-        "behaviour = \"ghost\"",
-        "недопустимые настройки:\n  - guards.archetypes.guard.behaviour: нет профиля поведения «ghost»",
-    ),
-];
-
-fn check(cases: &[Case]) {
-    let mismatches: Vec<String> = cases
-        .iter()
-        .filter_map(|c| {
-            let actual = error_text(c.domain, c.from, c.to);
-            (actual != c.expected).then(|| format!("{}: {actual:?}", c.name))
-        })
-        .collect();
+/// Полный текст ошибки проверки после правки `edit` поставляемых настроек.
+fn invalid(edit: impl FnOnce(&mut GameTuning)) -> String {
+    let mut t = tuning();
+    edit(&mut t);
+    let result = t.validate();
     assert!(
-        mismatches.is_empty(),
-        "тексты ошибок изменились:\n{}",
-        mismatches.join("\n")
+        matches!(result, Err(ConfigError::Invalid(_))),
+        "ожидалась ошибка проверки: {result:?}"
     );
+    result.unwrap_err().to_string()
+}
+
+fn problem(line: &str) -> String {
+    format!("недопустимые настройки:\n  - {line}")
+}
+
+/// Текст ошибки загрузки, если дерево поставляемых настроек испортить правкой `edit`.
+fn parse_error(edit: impl FnOnce(&mut toml::Table)) -> String {
+    let mut tree = toml::Table::try_from(tuning()).unwrap();
+    edit(&mut tree);
+    match GameTuning::load_with(|domain| toml::to_string(&tree[domain]).map_err(|e| e.to_string()))
+    {
+        Ok(_) => panic!("ожидалась ошибка разбора"),
+        Err(e) => {
+            assert!(matches!(e, ConfigError::Parse { .. }), "{e:?}");
+            e.to_string()
+        }
+    }
+}
+
+fn table<'a>(tree: &'a mut toml::Table, path: &[&str]) -> &'a mut toml::Table {
+    path.iter().fold(tree, |t, key| {
+        t.get_mut(*key)
+            .and_then(toml::Value::as_table_mut)
+            .unwrap_or_else(|| panic!("нет раздела «{key}»"))
+    })
+}
+
+fn assert_parse_error(text: &str, domain: &str, key_part: &str) {
+    let prefix = format!("ошибка в файле настроек «{domain}»: TOML parse error");
+    assert!(text.starts_with(&prefix), "{text}");
+    assert!(text.contains(key_part), "нет «{key_part}» в {text}");
 }
 
 #[test]
 fn parse_error_texts_are_stable() {
-    check(PARSE);
+    let text = parse_error(|tree| {
+        table(tree, &["simulation", "perception"]).insert("sensor_upadte_hz".into(), 3.0.into());
+    });
+    assert_parse_error(&text, "simulation", "unknown field `sensor_upadte_hz`");
+
+    let text = parse_error(|tree| {
+        table(tree, &["player", "locomotion"]).remove("walk_speed");
+    });
+    assert_parse_error(&text, "player", "missing field `walk_speed`");
+
+    let text = parse_error(|tree| {
+        table(tree, &["player", "locomotion"]).insert("walk_speed".into(), "быстро".into());
+    });
+    assert_parse_error(&text, "player", "invalid type: string \"быстро\"");
+
+    let text = parse_error(|tree| {
+        table(tree, &["simulation", "perception"])
+            .insert("max_sensor_updates_per_tick".into(), 8.5.into());
+    });
+    assert_parse_error(&text, "simulation", "invalid type: floating point `8.5`");
+
+    let text = parse_error(|tree| {
+        table(tree, &["noise", "threat"]).insert("footstep".into(), "tiny".into());
+    });
+    assert_parse_error(&text, "noise", "unknown variant `tiny`");
 }
 
 #[test]
 fn range_error_texts_are_stable() {
-    check(RANGES);
+    let cases: Vec<(String, String)> = vec![
+        (
+            invalid(|t| t.simulation.perception.sensor_update_hz = 0.0),
+            problem("simulation.perception.sensor_update_hz: должно быть > 0, сейчас 0"),
+        ),
+        (
+            invalid(|t| t.player.locomotion.coyote_time = -0.1),
+            problem("player.locomotion.coyote_time: должно быть ≥ 0, сейчас -0.1"),
+        ),
+        (
+            invalid(|t| t.noise.propagation.occlusion_factor = 1.5),
+            problem("noise.propagation.occlusion_factor: должно быть в [0, 1], сейчас 1.5"),
+        ),
+        (
+            invalid(|t| t.player.locomotion.landing_brake = 1.0),
+            problem("player.locomotion.landing_brake: должно быть в (0, 1), сейчас 1"),
+        ),
+        (
+            invalid(|t| t.player.camera.fov_deg = 400.0),
+            problem("player.camera.fov_deg: угол должен быть в (0, 179]°, сейчас 400"),
+        ),
+        (
+            invalid(|t| {
+                t.player.locomotion.ground_friction = 8.0;
+                t.player.locomotion.ground_accel_rate = 8.0;
+            }),
+            problem("player.locomotion.ground_accel_rate: должно быть > ground_friction (8 ≥ 8)"),
+        ),
+        (
+            invalid(|t| {
+                t.abilities.blink.max_air_rise = 1.0;
+                t.abilities.blink.max_rise = 0.5;
+            }),
+            problem("abilities.blink.max_rise: должно быть ≥ max_air_rise (1 > 0.5)"),
+        ),
+        (
+            invalid(|t| t.player.slide.max_steer_deg = 200.0),
+            problem("player.slide.max_steer_deg: должно быть в [0, 180]°, сейчас 200"),
+        ),
+        (
+            invalid(|t| t.player.direction.walk_side = 1.5),
+            problem("player.direction.walk_side: должно быть в (0, 1], сейчас 1.5"),
+        ),
+        (
+            invalid(|t| t.player.view.crouch_fov_add_deg = f32::NAN),
+            problem("player.view.crouch_fov_add_deg: должно быть конечным числом"),
+        ),
+        (
+            invalid(|t| t.abilities.blink.travel_ease_power = 0.5),
+            problem("abilities.blink.travel_ease_power: должно быть ≥ 1, сейчас 0.5"),
+        ),
+        (
+            invalid(|t| t.abilities.blink.travel_ease_power = f32::NAN),
+            problem("abilities.blink.travel_ease_power: должно быть ≥ 1, сейчас NaN"),
+        ),
+        (
+            invalid(|t| t.abilities.mantle.rise_ease_power = 0.5),
+            problem("abilities.mantle.rise_ease_power: должно быть ≥ 1, сейчас 0.5"),
+        ),
+        (
+            invalid(|t| t.abilities.takedown.snap_ease_power = 0.5),
+            problem("abilities.takedown.snap_ease_power: должно быть ≥ 1, сейчас 0.5"),
+        ),
+        (
+            invalid(|t| t.abilities.mantle.low_opening_duration_scale = 0.5),
+            problem("abilities.mantle.low_opening_duration_scale: должно быть ≥ 1, сейчас 0.5"),
+        ),
+        (
+            invalid(|t| t.abilities.mantle.low_opening_duration_scale = f32::INFINITY),
+            problem("abilities.mantle.low_opening_duration_scale: должно быть ≥ 1, сейчас inf"),
+        ),
+        (
+            invalid(|t| {
+                t.abilities.ledge.surface_skin = 0.02;
+                t.abilities.mantle.height_tolerance = 0.02;
+            }),
+            problem(
+                "abilities.mantle.height_tolerance: должно быть < ledge.surface_skin (0.02 ≥ 0.02)",
+            ),
+        ),
+        (
+            invalid(|t| t.abilities.takedown.allowed_states.clear()),
+            problem(
+                "abilities.takedown.allowed_states: список пуст: тихое убийство станет невозможным",
+            ),
+        ),
+        (
+            invalid(|t| t.simulation.perception.max_sensor_updates_per_tick = 0),
+            problem("simulation.perception.max_sensor_updates_per_tick: должно быть ≥ 1"),
+        ),
+        (
+            invalid(|t| target_samples(t).clear()),
+            problem("perception.targets.body.samples: нужна хотя бы одна точка"),
+        ),
+        (
+            invalid(|t| {
+                target_samples(t).insert("Torso".into(), 0.0);
+            }),
+            problem("perception.targets.body.samples.Torso: должно быть > 0, сейчас 0"),
+        ),
+        (
+            invalid(|t| {
+                t.noise.events.remove("shout");
+            }),
+            problem("noise.events: нет радиуса для события «shout»"),
+        ),
+        (
+            invalid(|t| {
+                t.noise.threat.remove("footstep");
+            }),
+            problem("noise.threat: нет класса угрозы для шума «footstep»"),
+        ),
+        (
+            invalid(|t| {
+                let threat = t.noise.threat.remove("body_fall").unwrap();
+                t.noise.threat.insert("body_fal".into(), threat);
+            }),
+            "недопустимые настройки:\n  - noise.threat: нет класса угрозы для шума «body_fall»\n  \
+             - noise.threat: неизвестный шум «body_fal»"
+                .to_owned(),
+        ),
+        (
+            invalid(|t| {
+                let guard = t.perception.profiles.get_mut("guard").unwrap();
+                guard.hearing.minor_cap = 1.0;
+                guard.awareness.alert_threshold = 1.0;
+            }),
+            problem(
+                "perception.profiles.guard.hearing.awareness.alert_threshold: должно быть > \
+                 minor_cap (1 ≥ 1)",
+            ),
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
 }
 
+/// Степень ease-out — конечное число ≥ 1. До М9б ручные проверки пропускали `inf` (сравнивали
+/// только с NaN и с 1); общий помощник `Scope::at_least` отклоняет его, как и остальные помощники.
+#[test]
+fn infinite_ease_power_is_rejected() {
+    let inf = |field: &str| problem(&format!("{field}: должно быть ≥ 1, сейчас inf"));
+    assert_eq!(
+        invalid(|t| t.abilities.blink.travel_ease_power = f32::INFINITY),
+        inf("abilities.blink.travel_ease_power")
+    );
+    assert_eq!(
+        invalid(|t| t.abilities.mantle.rise_ease_power = f32::INFINITY),
+        inf("abilities.mantle.rise_ease_power")
+    );
+    assert_eq!(
+        invalid(|t| t.abilities.takedown.snap_ease_power = f32::INFINITY),
+        inf("abilities.takedown.snap_ease_power")
+    );
+}
+
+fn target_samples(t: &mut GameTuning) -> &mut std::collections::BTreeMap<String, f32> {
+    &mut t.perception.targets.get_mut("body").unwrap().samples
+}
+
+/// Связи между доменами: оба участника задаются здесь, в тексте — эти числа.
 #[test]
 fn link_error_texts_are_stable() {
-    check(LINKS);
+    let cases: Vec<(String, String)> = vec![
+        (
+            invalid(|t| {
+                t.player.steps.max_height = 0.6;
+                t.player.steps.snap_down = 0.6;
+                t.abilities.mantle.min_height = 0.55;
+            }),
+            problem(
+                "player.steps.abilities.mantle.min_height: должно быть > max_height (0.6 ≥ 0.55)",
+            ),
+        ),
+        (
+            invalid(|t| {
+                // Вершина прыжка v² / 2g = 36 / 24 = 1,5 м.
+                t.player.locomotion.jump_velocity = 6.0;
+                t.player.locomotion.gravity = 12.0;
+                t.noise.landing.min_fall_height = 1.5;
+            }),
+            problem(
+                "noise.landing.min_fall_height: должно быть > player.locomotion.jump_apex \
+                 (1.5 ≥ 1.5)",
+            ),
+        ),
+        (
+            invalid(|t| {
+                t.player.locomotion.run_speed = 6.0;
+                t.abilities.mantle.vault_min_speed = 9.0;
+            }),
+            problem(
+                "abilities.mantle.player.locomotion.run_speed: должно быть ≥ vault_min_speed \
+                 (9 > 6)",
+            ),
+        ),
+        (
+            invalid(|t| {
+                t.player.locomotion.walk_speed = 4.0;
+                t.abilities.mantle.vault_min_speed = 3.0;
+            }),
+            problem(
+                "abilities.mantle.vault_min_speed: должно быть > player.locomotion.walk_speed \
+                 (4 ≥ 3)",
+            ),
+        ),
+        (
+            invalid(|t| {
+                t.player.body.radius = 0.4;
+                t.abilities.ledge.surface_skin = 0.02;
+                t.abilities.takedown.pose_distance = 0.5;
+            }),
+            problem(
+                "abilities.takedown.pose_distance: должно быть ≥ 2·player.body.radius + \
+                 abilities.ledge.surface_skin (0.82 > 0.5)",
+            ),
+        ),
+        (
+            invalid(|t| {
+                t.guards.archetypes.get_mut("guard").unwrap().perception = "ghost".into();
+            }),
+            problem("guards.archetypes.guard.perception: нет профиля восприятия «ghost»"),
+        ),
+        (
+            invalid(|t| {
+                t.guards.archetypes.get_mut("guard").unwrap().behaviour = "ghost".into();
+            }),
+            problem("guards.archetypes.guard.behaviour: нет профиля поведения «ghost»"),
+        ),
+    ];
+    for (actual, expected) in cases {
+        assert_eq!(actual, expected);
+    }
 }
 
 #[test]
@@ -377,7 +345,8 @@ fn unknown_id_and_read_error_texts_are_stable() {
         if d == "noise" {
             Err("нет файла".to_owned())
         } else {
-            Ok(read_shipped(d))
+            std::fs::read_to_string(shipped_tuning_dir().join(format!("{d}.toml")))
+                .map_err(|e| e.to_string())
         }
     });
     assert!(matches!(read, Err(ConfigError::Read { .. })));
