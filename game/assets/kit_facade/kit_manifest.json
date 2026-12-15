@@ -1,0 +1,2398 @@
+{
+ "generator": "tools/blender/facade_kit/build_kit2.py",
+ "wall_thickness_m": 0.5,
+ "mount_depth_m": {
+  "roof": 0.25,
+  "ground": 0.3
+ },
+ "vertex_color": "Color",
+ "modules": [
+  {
+   "id": "door_panel_1.4x2.4",
+   "name": "KF_door_panel_1.4x2.4",
+   "node": "KF_door_panel_1_4x2_4",
+   "family": "opening",
+   "builder": "door_panel",
+   "budget": "door",
+   "tris": 312,
+   "size_m": [
+    1.4,
+    2.4,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.4
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 2.4,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim",
+    "KF_Glass"
+   ],
+   "glazed": true,
+   "texel_px_per_m": {
+    "KF_Trim": 506.9
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.4,
+    2.4
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "door_plank_1.2x2.2",
+   "name": "KF_door_plank_1.2x2.2",
+   "node": "KF_door_plank_1_2x2_2",
+   "family": "opening",
+   "builder": "door_plank",
+   "budget": "door",
+   "tris": 146,
+   "size_m": [
+    1.2,
+    2.2,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.2
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 2.2,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 510.6
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.2,
+    2.2
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "door_double_2.0x2.4",
+   "name": "KF_door_double_2.0x2.4",
+   "node": "KF_door_double_2_0x2_4",
+   "family": "opening",
+   "builder": "door_double",
+   "budget": "door",
+   "tris": 446,
+   "size_m": [
+    2.0,
+    2.4,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    2.0
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 2.4,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 506.0
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    2.0,
+    2.4
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "door_balcony_1.2x2.4",
+   "name": "KF_door_balcony_1.2x2.4",
+   "node": "KF_door_balcony_1_2x2_4",
+   "family": "opening",
+   "builder": "door_balcony",
+   "budget": "door",
+   "tris": 426,
+   "size_m": [
+    1.2,
+    2.4,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.2
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 2.4,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim",
+    "KF_Glass"
+   ],
+   "glazed": true,
+   "texel_px_per_m": {
+    "KF_Trim": 504.3
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.2,
+    2.4
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "gate_open_3.0x3.0",
+   "name": "KF_gate_open_3.0x3.0",
+   "node": "KF_gate_open_3_0x3_0",
+   "family": "opening",
+   "builder": "gate_open",
+   "budget": "door",
+   "tris": 128,
+   "size_m": [
+    3.0,
+    3.0,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.224,
+    3.224
+   ],
+   "projection_m": 0.238,
+   "projecting_z_m": [
+    0.0,
+    0.5524
+   ],
+   "top_m": 3.0,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 508.9
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    3.0,
+    3.0
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "cart_door_3.0x2.7",
+   "name": "KF_cart_door_3.0x2.7",
+   "node": "KF_cart_door_3_0x2_7",
+   "family": "opening",
+   "builder": "cart_door",
+   "budget": "door",
+   "tris": 468,
+   "size_m": [
+    3.0,
+    2.7,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.224,
+    3.224
+   ],
+   "projection_m": 0.238,
+   "projecting_z_m": [
+    0.0,
+    0.5524
+   ],
+   "top_m": 2.7,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 510.4
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    3.0,
+    2.7
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "loading_2.2x2.2",
+   "name": "KF_loading_2.2x2.2",
+   "node": "KF_loading_2_2x2_2",
+   "family": "opening",
+   "builder": "loading",
+   "budget": "door",
+   "tris": 144,
+   "size_m": [
+    2.2,
+    2.2,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -1.1,
+    3.3
+   ],
+   "projection_m": 0.0853,
+   "projecting_z_m": [
+    0.0,
+    2.2
+   ],
+   "top_m": 2.2,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 512.0
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    2.2,
+    2.2
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "window_sash_1.1x2.1",
+   "name": "KF_window_sash_1.1x2.1",
+   "node": "KF_window_sash_1_1x2_1",
+   "family": "opening",
+   "builder": "window_sash",
+   "budget": "window",
+   "tris": 218,
+   "size_m": [
+    1.1,
+    2.1,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.1
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 2.1,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim",
+    "KF_Glass"
+   ],
+   "glazed": true,
+   "texel_px_per_m": {
+    "KF_Trim": 509.9
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.1,
+    2.1
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "sill_stone",
+    "surround_stone",
+    "keystone"
+   ]
+  },
+  {
+   "id": "window_tall_1.2x3.0",
+   "name": "KF_window_tall_1.2x3.0",
+   "node": "KF_window_tall_1_2x3_0",
+   "family": "opening",
+   "builder": "window_sash",
+   "budget": "window",
+   "tris": 234,
+   "size_m": [
+    1.2,
+    3.0,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.2
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 3.0,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim",
+    "KF_Glass"
+   ],
+   "glazed": true,
+   "texel_px_per_m": {
+    "KF_Trim": 509.6
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.2,
+    3.0
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "sill_stone",
+    "surround_stone",
+    "keystone"
+   ]
+  },
+  {
+   "id": "window_full_1.1x1.9",
+   "name": "KF_window_full_1.1x1.9",
+   "node": "KF_window_full_1_1x1_9",
+   "family": "opening",
+   "builder": "window_sash",
+   "budget": "window",
+   "tris": 88,
+   "size_m": [
+    1.1,
+    1.9,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.1
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 1.9,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 508.8
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.1,
+    1.9
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "sill_stone",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "window_full_glazed_1.1x1.9",
+   "name": "KF_window_full_glazed_1.1x1.9",
+   "node": "KF_window_full_glazed_1_1x1_9",
+   "family": "opening",
+   "builder": "window_sash",
+   "budget": "window",
+   "tris": 218,
+   "size_m": [
+    1.1,
+    1.9,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.1
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 1.9,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim",
+    "KF_Glass"
+   ],
+   "glazed": true,
+   "texel_px_per_m": {
+    "KF_Trim": 509.9
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.1,
+    1.9
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "sill_stone",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "window_tenement_0.9x1.6",
+   "name": "KF_window_tenement_0.9x1.6",
+   "node": "KF_window_tenement_0_9x1_6",
+   "family": "opening",
+   "builder": "window_sash",
+   "budget": "window",
+   "tris": 202,
+   "size_m": [
+    0.9,
+    1.6,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    0.9
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 1.6,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim",
+    "KF_Glass"
+   ],
+   "glazed": true,
+   "texel_px_per_m": {
+    "KF_Trim": 509.7
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    0.9,
+    1.6
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "sill_stone",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "window_arched_1.3x2.0",
+   "name": "KF_window_arched_1.3x2.0",
+   "node": "KF_window_arched_1_3x2_0",
+   "family": "opening",
+   "builder": "window_arched",
+   "budget": "window",
+   "tris": 269,
+   "size_m": [
+    1.3,
+    2.26,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.3
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 2.26,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim",
+    "KF_Glass"
+   ],
+   "glazed": true,
+   "texel_px_per_m": {
+    "KF_Trim": 501.9
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.3,
+    2.0
+   ],
+   "arch_rise_m": 0.26,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_brick_arch",
+    "sill_stone"
+   ]
+  },
+  {
+   "id": "window_low_0.9x1.3",
+   "name": "KF_window_low_0.9x1.3",
+   "node": "KF_window_low_0_9x1_3",
+   "family": "opening",
+   "builder": "window_casement",
+   "budget": "window",
+   "tris": 200,
+   "size_m": [
+    0.9,
+    1.3,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    0.9
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 1.3,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 509.5
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    0.9,
+    1.3
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "sill_stone",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "window_low_glazed_0.9x1.3",
+   "name": "KF_window_low_glazed_0.9x1.3",
+   "node": "KF_window_low_glazed_0_9x1_3",
+   "family": "opening",
+   "builder": "window_casement",
+   "budget": "window",
+   "tris": 204,
+   "size_m": [
+    0.9,
+    1.3,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    0.9
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 1.3,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim",
+    "KF_Glass"
+   ],
+   "glazed": true,
+   "texel_px_per_m": {
+    "KF_Trim": 509.6
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    0.9,
+    1.3
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "sill_stone",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "louvre_1.2x2.4",
+   "name": "KF_louvre_1.2x2.4",
+   "node": "KF_louvre_1_2x2_4",
+   "family": "opening",
+   "builder": "louvre",
+   "budget": "window",
+   "tris": 256,
+   "size_m": [
+    1.2,
+    2.4,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.2
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 2.4,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 481.4
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.2,
+    2.4
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "louvre_open_1.2x2.4",
+   "name": "KF_louvre_open_1.2x2.4",
+   "node": "KF_louvre_open_1_2x2_4",
+   "family": "opening",
+   "builder": "louvre",
+   "budget": "window",
+   "tris": 160,
+   "size_m": [
+    1.2,
+    2.4,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    0.0,
+    1.2
+   ],
+   "projection_m": 0.0,
+   "projecting_z_m": null,
+   "top_m": 2.4,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 492.7
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.2,
+    2.4
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "hood_mould",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "crawl_grate_0.9x1.4",
+   "name": "KF_crawl_grate_0.9x1.4",
+   "node": "KF_crawl_grate_0_9x1_4",
+   "family": "opening",
+   "builder": "crawl_grate",
+   "budget": "door",
+   "tris": 128,
+   "size_m": [
+    0.9,
+    1.4,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.9,
+    0.9
+   ],
+   "projection_m": 0.047,
+   "projecting_z_m": [
+    0.0,
+    1.4
+   ],
+   "top_m": 1.4,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 511.6
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    0.9,
+    1.4
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": [
+    "lintel_stone",
+    "lintel_brick_arch",
+    "surround_stone"
+   ]
+  },
+  {
+   "id": "hatch_frame_1.0x1.0",
+   "name": "KF_hatch_frame_1.0x1.0",
+   "node": "KF_hatch_frame_1_0x1_0",
+   "family": "opening",
+   "builder": "hatch_frame",
+   "budget": "door",
+   "tris": 136,
+   "size_m": [
+    1.0,
+    1.0,
+    0.25
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "roof",
+   "x_extent_m": [
+    -0.1,
+    1.1
+   ],
+   "projection_m": 1.3086,
+   "projecting_z_m": [
+    -0.1004,
+    1.5572
+   ],
+   "top_m": 1.5572,
+   "bottom_m": -0.1004,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 510.3
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.0,
+    1.0
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.25,
+   "surrounds": []
+  },
+  {
+   "id": "hatch_street_1.0x1.0",
+   "name": "KF_hatch_street_1.0x1.0",
+   "node": "KF_hatch_street_1_0x1_0",
+   "family": "opening",
+   "builder": "hatch_frame",
+   "budget": "door",
+   "tris": 136,
+   "size_m": [
+    1.0,
+    1.0,
+    0.3
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "ground",
+   "x_extent_m": [
+    -0.5,
+    1.5
+   ],
+   "projection_m": 0.08,
+   "projecting_z_m": [
+    -0.1002,
+    1.1009
+   ],
+   "top_m": 1.1009,
+   "bottom_m": -0.1002,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 509.4
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    1.0,
+    1.0
+   ],
+   "arch_rise_m": null,
+   "reveal": "lining",
+   "reveal_depth_m": 0.3,
+   "surrounds": []
+  },
+  {
+   "id": "arcade_arch_3.0x3.5",
+   "name": "KF_arcade_arch_3.0x3.5",
+   "node": "KF_arcade_arch_3_0x3_5",
+   "family": "opening",
+   "builder": "arcade_arch",
+   "budget": "surround",
+   "tris": 150,
+   "size_m": [
+    3.0,
+    3.5,
+    0.5
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.44,
+    3.4408
+   ],
+   "projection_m": 0.0705,
+   "projecting_z_m": [
+    1.7977,
+    3.9582
+   ],
+   "top_m": 3.9582,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 502.0
+   },
+   "stack_h_m": null,
+   "run_m": null,
+   "opening_m": [
+    3.0,
+    2.0
+   ],
+   "arch_rise_m": 1.5,
+   "reveal": "lining",
+   "reveal_depth_m": 0.5,
+   "surrounds": []
+  },
+  {
+   "id": "lintel_stone_0.9",
+   "name": "KF_lintel_stone_0.9",
+   "node": "KF_lintel_stone_0_9",
+   "family": "surround",
+   "builder": "lintel_stone",
+   "budget": "surround",
+   "tris": 30,
+   "size_m": [
+    1.1617,
+    0.303,
+    0.038
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1303,
+    1.0314
+   ],
+   "projection_m": 0.038,
+   "projecting_z_m": [
+    0.0,
+    0.303
+   ],
+   "top_m": 0.303,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 492.9
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_stone_1.1",
+   "name": "KF_lintel_stone_1.1",
+   "node": "KF_lintel_stone_1_1",
+   "family": "surround",
+   "builder": "lintel_stone",
+   "budget": "surround",
+   "tris": 30,
+   "size_m": [
+    1.3611,
+    0.303,
+    0.0369
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1303,
+    1.2308
+   ],
+   "projection_m": 0.0369,
+   "projecting_z_m": [
+    0.0,
+    0.303
+   ],
+   "top_m": 0.303,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 494.2
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_stone_1.2",
+   "name": "KF_lintel_stone_1.2",
+   "node": "KF_lintel_stone_1_2",
+   "family": "surround",
+   "builder": "lintel_stone",
+   "budget": "surround",
+   "tris": 30,
+   "size_m": [
+    1.461,
+    0.303,
+    0.0369
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1303,
+    1.3306
+   ],
+   "projection_m": 0.0369,
+   "projecting_z_m": [
+    0.0,
+    0.303
+   ],
+   "top_m": 0.303,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 494.8
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_stone_1.3",
+   "name": "KF_lintel_stone_1.3",
+   "node": "KF_lintel_stone_1_3",
+   "family": "surround",
+   "builder": "lintel_stone",
+   "budget": "surround",
+   "tris": 30,
+   "size_m": [
+    1.5609,
+    0.303,
+    0.0369
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1303,
+    1.4306
+   ],
+   "projection_m": 0.0369,
+   "projecting_z_m": [
+    0.0,
+    0.303
+   ],
+   "top_m": 0.303,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 495.2
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_stone_1.4",
+   "name": "KF_lintel_stone_1.4",
+   "node": "KF_lintel_stone_1_4",
+   "family": "surround",
+   "builder": "lintel_stone",
+   "budget": "surround",
+   "tris": 30,
+   "size_m": [
+    1.6611,
+    0.303,
+    0.0369
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1303,
+    1.5307
+   ],
+   "projection_m": 0.0369,
+   "projecting_z_m": [
+    0.0,
+    0.303
+   ],
+   "top_m": 0.303,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 495.5
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_stone_2.0",
+   "name": "KF_lintel_stone_2.0",
+   "node": "KF_lintel_stone_2_0",
+   "family": "surround",
+   "builder": "lintel_stone",
+   "budget": "surround",
+   "tris": 30,
+   "size_m": [
+    2.2631,
+    0.3032,
+    0.0369
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1303,
+    2.1328
+   ],
+   "projection_m": 0.0369,
+   "projecting_z_m": [
+    0.0,
+    0.3032
+   ],
+   "top_m": 0.3032,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 494.1
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_stone_2.2",
+   "name": "KF_lintel_stone_2.2",
+   "node": "KF_lintel_stone_2_2",
+   "family": "surround",
+   "builder": "lintel_stone",
+   "budget": "surround",
+   "tris": 30,
+   "size_m": [
+    2.4641,
+    0.303,
+    0.0384
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1303,
+    2.3338
+   ],
+   "projection_m": 0.0384,
+   "projecting_z_m": [
+    0.0,
+    0.303
+   ],
+   "top_m": 0.303,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 492.5
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_stone_3.0",
+   "name": "KF_lintel_stone_3.0",
+   "node": "KF_lintel_stone_3_0",
+   "family": "surround",
+   "builder": "lintel_stone",
+   "budget": "surround",
+   "tris": 30,
+   "size_m": [
+    3.2622,
+    0.303,
+    0.0369
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1303,
+    3.1319
+   ],
+   "projection_m": 0.0369,
+   "projecting_z_m": [
+    0.0,
+    0.303
+   ],
+   "top_m": 0.303,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 494.8
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_brick_arch_0.9",
+   "name": "KF_lintel_brick_arch_0.9",
+   "node": "KF_lintel_brick_arch_0_9",
+   "family": "surround",
+   "builder": "lintel_brick_arch",
+   "budget": "surround",
+   "tris": 156,
+   "size_m": [
+    1.2188,
+    0.4173,
+    0.028
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1588,
+    1.06
+   ],
+   "projection_m": 0.028,
+   "projecting_z_m": [
+    0.0057,
+    0.423
+   ],
+   "top_m": 0.423,
+   "bottom_m": 0.0057,
+   "materials": [
+    "KF_Brick_Red"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Brick_Red": 499.7
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_brick_arch_1.1",
+   "name": "KF_lintel_brick_arch_1.1",
+   "node": "KF_lintel_brick_arch_1_1",
+   "family": "surround",
+   "builder": "lintel_brick_arch",
+   "budget": "surround",
+   "tris": 156,
+   "size_m": [
+    1.4179,
+    0.4564,
+    0.0277
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1588,
+    1.2591
+   ],
+   "projection_m": 0.0277,
+   "projecting_z_m": [
+    0.0057,
+    0.4621
+   ],
+   "top_m": 0.4621,
+   "bottom_m": 0.0057,
+   "materials": [
+    "KF_Brick_Red"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Brick_Red": 500.4
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_brick_arch_1.2",
+   "name": "KF_lintel_brick_arch_1.2",
+   "node": "KF_lintel_brick_arch_1_2",
+   "family": "surround",
+   "builder": "lintel_brick_arch",
+   "budget": "surround",
+   "tris": 156,
+   "size_m": [
+    1.5176,
+    0.4756,
+    0.0269
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1588,
+    1.3588
+   ],
+   "projection_m": 0.0269,
+   "projecting_z_m": [
+    0.006,
+    0.4816
+   ],
+   "top_m": 0.4816,
+   "bottom_m": 0.006,
+   "materials": [
+    "KF_Brick_Red"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Brick_Red": 500.8
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_brick_arch_1.3",
+   "name": "KF_lintel_brick_arch_1.3",
+   "node": "KF_lintel_brick_arch_1_3",
+   "family": "surround",
+   "builder": "lintel_brick_arch",
+   "budget": "surround",
+   "tris": 156,
+   "size_m": [
+    1.6174,
+    0.4945,
+    0.0266
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1588,
+    1.4586
+   ],
+   "projection_m": 0.0266,
+   "projecting_z_m": [
+    0.0066,
+    0.5011
+   ],
+   "top_m": 0.5011,
+   "bottom_m": 0.0066,
+   "materials": [
+    "KF_Brick_Red"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Brick_Red": 501.1
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_brick_arch_1.4",
+   "name": "KF_lintel_brick_arch_1.4",
+   "node": "KF_lintel_brick_arch_1_4",
+   "family": "surround",
+   "builder": "lintel_brick_arch",
+   "budget": "surround",
+   "tris": 156,
+   "size_m": [
+    1.7174,
+    0.5134,
+    0.0266
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1588,
+    1.5586
+   ],
+   "projection_m": 0.0266,
+   "projecting_z_m": [
+    0.0072,
+    0.5206
+   ],
+   "top_m": 0.5206,
+   "bottom_m": 0.0072,
+   "materials": [
+    "KF_Brick_Red"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Brick_Red": 501.3
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_brick_arch_2.0",
+   "name": "KF_lintel_brick_arch_2.0",
+   "node": "KF_lintel_brick_arch_2_0",
+   "family": "surround",
+   "builder": "lintel_brick_arch",
+   "budget": "surround",
+   "tris": 156,
+   "size_m": [
+    2.3196,
+    0.6303,
+    0.0266
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1588,
+    2.1608
+   ],
+   "projection_m": 0.0266,
+   "projecting_z_m": [
+    0.0082,
+    0.6385
+   ],
+   "top_m": 0.6385,
+   "bottom_m": 0.0082,
+   "materials": [
+    "KF_Brick_Red"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Brick_Red": 501.6
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_brick_arch_2.2",
+   "name": "KF_lintel_brick_arch_2.2",
+   "node": "KF_lintel_brick_arch_2_2",
+   "family": "surround",
+   "builder": "lintel_brick_arch",
+   "budget": "surround",
+   "tris": 156,
+   "size_m": [
+    2.5209,
+    0.6708,
+    0.0285
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1588,
+    2.362
+   ],
+   "projection_m": 0.0285,
+   "projecting_z_m": [
+    0.0076,
+    0.6784
+   ],
+   "top_m": 0.6784,
+   "bottom_m": 0.0076,
+   "materials": [
+    "KF_Brick_Red"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Brick_Red": 501.2
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "lintel_brick_arch_3.0",
+   "name": "KF_lintel_brick_arch_3.0",
+   "node": "KF_lintel_brick_arch_3_0",
+   "family": "surround",
+   "builder": "lintel_brick_arch",
+   "budget": "surround",
+   "tris": 156,
+   "size_m": [
+    3.3191,
+    0.8334,
+    0.0301
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1588,
+    3.1602
+   ],
+   "projection_m": 0.0301,
+   "projecting_z_m": [
+    0.0085,
+    0.8419
+   ],
+   "top_m": 0.8419,
+   "bottom_m": 0.0085,
+   "materials": [
+    "KF_Brick_Red"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Brick_Red": 501.2
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "hood_mould_0.9",
+   "name": "KF_hood_mould_0.9",
+   "node": "KF_hood_mould_0_9",
+   "family": "surround",
+   "builder": "hood_mould",
+   "budget": "surround",
+   "tris": 76,
+   "size_m": [
+    1.1017,
+    0.2402,
+    0.1413
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1,
+    1.0017
+   ],
+   "projection_m": 0.1413,
+   "projecting_z_m": [
+    0.0,
+    0.2402
+   ],
+   "top_m": 0.2402,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 493.1
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "hood_mould_1.1",
+   "name": "KF_hood_mould_1.1",
+   "node": "KF_hood_mould_1_1",
+   "family": "surround",
+   "builder": "hood_mould",
+   "budget": "surround",
+   "tris": 76,
+   "size_m": [
+    1.3008,
+    0.2402,
+    0.1405
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1,
+    1.2009
+   ],
+   "projection_m": 0.1405,
+   "projecting_z_m": [
+    0.0,
+    0.2402
+   ],
+   "top_m": 0.2402,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 493.6
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "hood_mould_1.2",
+   "name": "KF_hood_mould_1.2",
+   "node": "KF_hood_mould_1_2",
+   "family": "surround",
+   "builder": "hood_mould",
+   "budget": "surround",
+   "tris": 76,
+   "size_m": [
+    1.4005,
+    0.2402,
+    0.1404
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1,
+    1.3006
+   ],
+   "projection_m": 0.1404,
+   "projecting_z_m": [
+    0.0,
+    0.2402
+   ],
+   "top_m": 0.2402,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 493.8
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "hood_mould_1.4",
+   "name": "KF_hood_mould_1.4",
+   "node": "KF_hood_mould_1_4",
+   "family": "surround",
+   "builder": "hood_mould",
+   "budget": "surround",
+   "tris": 76,
+   "size_m": [
+    1.6003,
+    0.2402,
+    0.1404
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1,
+    1.5004
+   ],
+   "projection_m": 0.1404,
+   "projecting_z_m": [
+    0.0,
+    0.2402
+   ],
+   "top_m": 0.2402,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 494.0
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "hood_mould_2.0",
+   "name": "KF_hood_mould_2.0",
+   "node": "KF_hood_mould_2_0",
+   "family": "surround",
+   "builder": "hood_mould",
+   "budget": "surround",
+   "tris": 76,
+   "size_m": [
+    2.2027,
+    0.2404,
+    0.1404
+   ],
+   "anchor": "opening_top_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1,
+    2.1028
+   ],
+   "projection_m": 0.1404,
+   "projecting_z_m": [
+    0.0,
+    0.2404
+   ],
+   "top_m": 0.2404,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 493.0
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "sill_stone_0.9",
+   "name": "KF_sill_stone_0.9",
+   "node": "KF_sill_stone_0_9",
+   "family": "surround",
+   "builder": "sill_stone",
+   "budget": "surround",
+   "tris": 44,
+   "size_m": [
+    1.0803,
+    0.0903,
+    0.089
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.089,
+    0.9913
+   ],
+   "projection_m": 0.089,
+   "projecting_z_m": [
+    -0.0905,
+    -0.0002
+   ],
+   "top_m": -0.0002,
+   "bottom_m": -0.0905,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 492.1
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "sill_stone_1.1",
+   "name": "KF_sill_stone_1.1",
+   "node": "KF_sill_stone_1_1",
+   "family": "surround",
+   "builder": "sill_stone",
+   "budget": "surround",
+   "tris": 44,
+   "size_m": [
+    1.279,
+    0.0897,
+    0.0876
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.089,
+    1.19
+   ],
+   "projection_m": 0.0876,
+   "projecting_z_m": [
+    -0.09,
+    -0.0002
+   ],
+   "top_m": -0.0002,
+   "bottom_m": -0.09,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 493.5
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "sill_stone_1.2",
+   "name": "KF_sill_stone_1.2",
+   "node": "KF_sill_stone_1_2",
+   "family": "surround",
+   "builder": "sill_stone",
+   "budget": "surround",
+   "tris": 44,
+   "size_m": [
+    1.3785,
+    0.0893,
+    0.0871
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.089,
+    1.2894
+   ],
+   "projection_m": 0.0871,
+   "projecting_z_m": [
+    -0.0895,
+    -0.0002
+   ],
+   "top_m": -0.0002,
+   "bottom_m": -0.0895,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 494.5
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "sill_stone_1.3",
+   "name": "KF_sill_stone_1.3",
+   "node": "KF_sill_stone_1_3",
+   "family": "surround",
+   "builder": "sill_stone",
+   "budget": "surround",
+   "tris": 44,
+   "size_m": [
+    1.478,
+    0.0888,
+    0.0871
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.089,
+    1.389
+   ],
+   "projection_m": 0.0871,
+   "projecting_z_m": [
+    -0.0891,
+    -0.0002
+   ],
+   "top_m": -0.0002,
+   "bottom_m": -0.0891,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 495.4
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_0.9x1.3",
+   "name": "KF_surround_stone_0.9x1.3",
+   "node": "KF_surround_stone_0_9x1_3",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    1.2417,
+    1.4706,
+    0.043
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    1.0717
+   ],
+   "projection_m": 0.043,
+   "projecting_z_m": [
+    -0.0006,
+    1.468
+   ],
+   "top_m": 1.47,
+   "bottom_m": -0.0006,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 489.1
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_0.9x1.4",
+   "name": "KF_surround_stone_0.9x1.4",
+   "node": "KF_surround_stone_0_9x1_4",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    1.2422,
+    1.5706,
+    0.043
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    1.0722
+   ],
+   "projection_m": 0.043,
+   "projecting_z_m": [
+    -0.0006,
+    1.5682
+   ],
+   "top_m": 1.57,
+   "bottom_m": -0.0006,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 489.4
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_0.9x1.6",
+   "name": "KF_surround_stone_0.9x1.6",
+   "node": "KF_surround_stone_0_9x1_6",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    1.243,
+    1.7706,
+    0.043
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    1.073
+   ],
+   "projection_m": 0.043,
+   "projecting_z_m": [
+    -0.0006,
+    1.7686
+   ],
+   "top_m": 1.77,
+   "bottom_m": -0.0006,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 490.9
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_1.1x1.9",
+   "name": "KF_surround_stone_1.1x1.9",
+   "node": "KF_surround_stone_1_1x1_9",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    1.444,
+    2.0706,
+    0.0424
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    1.274
+   ],
+   "projection_m": 0.0424,
+   "projecting_z_m": [
+    -0.0004,
+    2.0702
+   ],
+   "top_m": 2.0702,
+   "bottom_m": -0.0004,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 493.0
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_1.1x2.1",
+   "name": "KF_surround_stone_1.1x2.1",
+   "node": "KF_surround_stone_1_1x2_1",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    1.4443,
+    2.2713,
+    0.0424
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    1.2743
+   ],
+   "projection_m": 0.0424,
+   "projecting_z_m": [
+    -0.0004,
+    2.2709
+   ],
+   "top_m": 2.2709,
+   "bottom_m": -0.0004,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 492.0
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_1.2x2.2",
+   "name": "KF_surround_stone_1.2x2.2",
+   "node": "KF_surround_stone_1_2x2_2",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    1.5443,
+    2.3717,
+    0.0421
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    1.3743
+   ],
+   "projection_m": 0.0421,
+   "projecting_z_m": [
+    0.0,
+    2.3717
+   ],
+   "top_m": 2.3717,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 491.6
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_1.2x2.4",
+   "name": "KF_surround_stone_1.2x2.4",
+   "node": "KF_surround_stone_1_2x2_4",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    1.5442,
+    2.5726,
+    0.0421
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    1.3742
+   ],
+   "projection_m": 0.0421,
+   "projecting_z_m": [
+    0.0,
+    2.5726
+   ],
+   "top_m": 2.5726,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 489.4
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_1.2x3.0",
+   "name": "KF_surround_stone_1.2x3.0",
+   "node": "KF_surround_stone_1_2x3_0",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    1.5411,
+    3.173,
+    0.0435
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1711,
+    1.37
+   ],
+   "projection_m": 0.0435,
+   "projecting_z_m": [
+    0.0,
+    3.173
+   ],
+   "top_m": 3.173,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 485.6
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_1.4x2.4",
+   "name": "KF_surround_stone_1.4x2.4",
+   "node": "KF_surround_stone_1_4x2_4",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    1.7435,
+    2.5726,
+    0.0421
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    1.5735
+   ],
+   "projection_m": 0.0421,
+   "projecting_z_m": [
+    0.0012,
+    2.5726
+   ],
+   "top_m": 2.5726,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 490.5
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_2.0x2.4",
+   "name": "KF_surround_stone_2.0x2.4",
+   "node": "KF_surround_stone_2_0x2_4",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    2.3413,
+    2.5726,
+    0.0421
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    2.1713
+   ],
+   "projection_m": 0.0421,
+   "projecting_z_m": [
+    0.0015,
+    2.5726
+   ],
+   "top_m": 2.5726,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 490.4
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_2.2x2.2",
+   "name": "KF_surround_stone_2.2x2.2",
+   "node": "KF_surround_stone_2_2x2_2",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    2.5429,
+    2.3717,
+    0.0425
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    2.3729
+   ],
+   "projection_m": 0.0425,
+   "projecting_z_m": [
+    0.0012,
+    2.3717
+   ],
+   "top_m": 2.3717,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 490.6
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_3.0x2.7",
+   "name": "KF_surround_stone_3.0x2.7",
+   "node": "KF_surround_stone_3_0x2_7",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    3.3414,
+    2.8729,
+    0.0433
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.17,
+    3.1714
+   ],
+   "projection_m": 0.0433,
+   "projecting_z_m": [
+    0.0018,
+    2.8729
+   ],
+   "top_m": 2.8729,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 488.8
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "surround_stone_3.0x3.0",
+   "name": "KF_surround_stone_3.0x3.0",
+   "node": "KF_surround_stone_3_0x3_0",
+   "family": "surround",
+   "builder": "surround_stone",
+   "budget": "surround",
+   "tris": 90,
+   "size_m": [
+    3.3425,
+    3.1719,
+    0.0435
+   ],
+   "anchor": "opening_bottom_left_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.1711,
+    3.1714
+   ],
+   "projection_m": 0.0435,
+   "projecting_z_m": [
+    0.0018,
+    3.1719
+   ],
+   "top_m": 3.1719,
+   "bottom_m": 0.0,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 488.7
+   },
+   "stack_h_m": null,
+   "run_m": null
+  },
+  {
+   "id": "keystone",
+   "name": "KF_keystone",
+   "node": "KF_keystone",
+   "family": "surround",
+   "builder": "keystone",
+   "budget": "surround",
+   "tris": 44,
+   "size_m": [
+    0.1992,
+    0.4224,
+    0.0718
+   ],
+   "anchor": "opening_top_center_on_wall_face",
+   "mount": "wall",
+   "x_extent_m": [
+    -0.0991,
+    0.1001
+   ],
+   "projection_m": 0.0718,
+   "projecting_z_m": [
+    -0.0383,
+    0.3841
+   ],
+   "top_m": 0.3841,
+   "bottom_m": -0.0383,
+   "materials": [
+    "KF_Trim"
+   ],
+   "glazed": false,
+   "texel_px_per_m": {
+    "KF_Trim": 483.0
+   },
+   "stack_h_m": null,
+   "run_m": null
+  }
+ ]
+}
