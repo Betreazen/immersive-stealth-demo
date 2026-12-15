@@ -3,7 +3,8 @@
 #   tools/blender/facade_kit/run_locked.sh build            # v1: textures + meshes + GLB (light, no lock needed)
 #   tools/blender/facade_kit/run_locked.sh render [out_dir] [shots]   # v1, kind "cpu": runs alongside other jobs, not during measurements
 #   tools/blender/facade_kit/run_locked.sh build2 [args]    # v2: вставки и обрамления -> game/assets/kit_facade (cpu)
-#   tools/blender/facade_kit/run_locked.sh test2            # v2: тесты генератора в Blender (cpu)
+#   tools/blender/facade_kit/run_locked.sh test2 [filter]   # v2: тесты в Blender (cpu); filter — подстрока имени теста
+#   tools/blender/facade_kit/run_locked.sh textures2        # v2: текстуры — слой износа, крупная вариация, декали (cpu)
 #   tools/blender/facade_kit/run_locked.sh render2 [out_dir] [shots]  # v2: превью каталога (cpu)
 # Env: BLENDER (default <tools>/blender-5.3/blender.exe), PREVIEW_ENGINE, PREVIEW_SCALE, HEAVY_WHO.
 set -euo pipefail
@@ -31,7 +32,10 @@ case "$cmd" in
     "$ROOT/tools/heavy.sh" cpu "blender build kit v2" -- "${BL[@]}" --python "$HERE/build_kit2.py" -- "${@:2}"
     ;;
   test2)
-    "$ROOT/tools/heavy.sh" cpu "blender tests kit v2" -- "${BL[@]}" --python "$HERE/tests/run_tests.py"
+    "$ROOT/tools/heavy.sh" cpu "blender tests kit v2" -- "${BL[@]}" --python "$HERE/tests/run_tests.py" -- "${@:2}"
+    ;;
+  textures2)
+    "$ROOT/tools/heavy.sh" cpu "blender textures kit v2" -- "${BL[@]}" --python "$HERE/build_textures2.py"
     ;;
   render2)
     out="${2:-$HERE/_build/shots}"
@@ -40,7 +44,7 @@ case "$cmd" in
       --out "$out" --shots "$shots"
     ;;
   *)
-    echo "usage: $0 build|render|build2|test2|render2 [args]" >&2
+    echo "usage: $0 build|render|build2|test2|textures2|render2 [args]" >&2
     exit 64
     ;;
 esac
