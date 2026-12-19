@@ -2,6 +2,8 @@
 # Объекты LFS берутся из кэша: ключ — список OID в HEAD, из сети докачивается только новое
 # (лимит трафика LFS — 10 ГиБ в месяц, весь набор ≈ 0,6 ГиБ).
 # Не здесь: боты по маршрутам (К1) и Windows-экспорт (по тегу и вручную).
+# Действия — на Node 24 (сверено по релизам и action.yml 19.12.2026): checkout v7, cache v6,
+# upload-artifact v7; Swatinem/rust-cache@v2 — уже node24, dtolnay/rust-toolchain — составное, без Node.
 name: ci
 
 on:
@@ -32,7 +34,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout без LFS
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           lfs: false
 
@@ -40,7 +42,7 @@ jobs:
         run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .lfs-assets-id
 
       - name: Кэш LFS
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .git/lfs
           # v1 — поднять, чтобы сбросить разросшийся кэш (старые объекты из restore-keys копятся)
@@ -66,7 +68,7 @@ jobs:
 
       - name: Кэш Godot
         id: godot-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/godot
           key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
@@ -95,7 +97,7 @@ jobs:
 
       - name: Отчёт GUT
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gut-junit
           path: game/reports/gut-junit.xml
