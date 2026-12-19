@@ -395,6 +395,28 @@ mod tests {
     }
 
     #[test]
+    fn window_openings_are_validated() {
+        assert_rejected(
+            "player",
+            "window_niche_min_depth = 0.5",
+            "window_niche_min_depth = 0.0",
+            "player.openings.window_niche_min_depth",
+        );
+        assert_rejected(
+            "player",
+            "window_sill_min_height = 0.6",
+            "window_sill_min_height = -0.6",
+            "player.openings.window_sill_min_height",
+        );
+        assert_rejected(
+            "player",
+            "window_sill_max_height = 1.5",
+            "window_sill_max_height = 0.5",
+            "player.openings.window_sill_max_height",
+        );
+    }
+
+    #[test]
     fn blink_rules_are_validated() {
         assert_rejected(
             "abilities",

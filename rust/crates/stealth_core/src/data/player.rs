@@ -1,4 +1,5 @@
-//! Настройки игрока (`player.toml`): тело, передвижение, подкат, ступени, камера, заметность.
+//! Настройки игрока (`player.toml`): тело, передвижение, подкат, ступени, окна-входы, камера,
+//! заметность.
 
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +14,7 @@ pub struct PlayerTuning {
     pub fall_damage: FallDamageTuning,
     pub slide: SlideTuning,
     pub steps: StepTuning,
+    pub openings: OpeningsTuning,
     pub camera: CameraTuning,
     pub view: ViewTuning,
     pub exposure: ExposureTuning,
@@ -161,6 +163,33 @@ pub struct StepTuning {
     pub side_probe: f32,
     /// Прилипание к полу при спуске (`floor_snap_length` тела), м.
     pub snap_down: f32,
+}
+
+/// Окна-входы зданий (Р52, Р76). Числа проверки данных уровня: на передвижение не влияют.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpeningsTuning {
+    /// Наименьшая глубина ниши окна-входа, м: стена здания с такими окнами (`shell.wall_thickness`)
+    /// не тоньше — тело в приседе помещается в нишу.
+    pub window_niche_min_depth: f32,
+    /// Наименьшая высота подоконника окна-входа над полом комнаты, в которую оно ведёт, м: ниже —
+    /// это уже ступень.
+    pub window_sill_min_height: f32,
+    /// Наибольшая высота подоконника над полом комнаты, м: выше — выход изнутри неудобен. Снаружи
+    /// высоту подоконника ограничивают правила подъёма (Р52), не это поле.
+    pub window_sill_max_height: f32,
+}
+
+impl Validate for OpeningsTuning {
+    fn validate(&self, s: &mut Scope<'_>) {
+        s.positive("window_niche_min_depth", self.window_niche_min_depth);
+        s.positive("window_sill_min_height", self.window_sill_min_height);
+        s.positive("window_sill_max_height", self.window_sill_max_height);
+        s.ordered(
+            ("window_sill_min_height", self.window_sill_min_height),
+            ("window_sill_max_height", self.window_sill_max_height),
+        );
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -345,6 +374,8 @@ impl Validate for PlayerTuning {
         ss.positive("snap_down", st.snap_down);
         // Иначе тело, поднявшись на ступень, не «доедет» вниз со ступени той же высоты.
         ss.ordered(("max_height", st.max_height), ("snap_down", st.snap_down));
+
+        self.openings.validate(&mut s.scope("openings"));
 
         let c = &self.camera;
         let mut sc = s.scope("camera");
