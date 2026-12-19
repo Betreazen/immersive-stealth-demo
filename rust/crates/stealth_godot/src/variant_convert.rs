@@ -1,8 +1,8 @@
 //! Перевод данных ядра в значения Godot: `serde` → [`toml::Value`] → [`Variant`].
 //!
 //! Один перевод на все данные, которые GDScript читает по пути: настройки (`GameConfig.value`,
-//! `GameConfig.section`), а позже и данные уровня. Таблица становится `Dictionary`, массив —
-//! `Array`, числа — `float`/`int`, строки и даты — `String`.
+//! `GameConfig.section`) и данные уровня (`LevelData.to_dictionary`). Таблица становится
+//! `Dictionary`, массив — `Array`, числа — `float`/`int`, строки и даты — `String`.
 
 use godot::prelude::*;
 use toml::{Table, Value};

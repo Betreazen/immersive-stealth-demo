@@ -131,16 +131,20 @@ tools/cargo.sh run -q -p stealth_core --example check_level -- game/data/levels/
 GODOT=/путь/к/godot tools/check.sh           # всё: происхождение ассетов, ловушки LFS, fmt, clippy,
                                              # тесты ядра, сборка расширения, импорт, проверка
                                              # скриптов, run_tests, гавань, GUT
-GODOT=/путь/к/godot tools/check.sh --quick   # быстро: происхождение ассетов, ловушки LFS, отчёт
-                                             # проверки текстур (check_art_report.sh), fmt,
-                                             # clippy, проверка скриптов
+GODOT=/путь/к/godot tools/check.sh --quick   # быстро: свежесть расширения (сборка, если Rust
+                                             # новее game/bin), происхождение ассетов, ловушки
+                                             # LFS, отчёт проверки текстур (check_art_report.sh),
+                                             # fmt, clippy, проверка скриптов
 ```
 
 Godot берётся из переменной `GODOT` (по умолчанию `godot`; на этом ПК —
 `<tools>/godot-4.7.2/Godot_v4.7.2-stable_win64_console.exe`), таймаут одного запуска — `GODOT_TIMEOUT`
 (900 с). Хук перед коммитом с `--quick` включается так: `git config core.hooksPath tools/hooks`.
 Если проверка скриптов упала из-за устаревшего кеша классов (новый `class_name`, свежий клон),
-она сама один раз запускает импорт Godot и повторяет проверку.
+она сама один раз запускает импорт Godot и повторяет проверку. Если исходники Rust новее библиотеки
+в `game/bin` (например, после слияния ветки с новым gdext-классом), `--quick` и проверка скриптов
+сами собирают расширение и импортируют проект (`tools/ensure_extension.sh`); занятая запущенным
+Godot библиотека — сообщение «закрой редактор или игру и повтори».
 CI на GitHub Actions (`.github/workflows/ci.yml`) прогоняет полный `tools/check.sh` на Linux при
 каждом push в `main`, на pull request и вручную: Rust по `rust-version` (1.94), Godot 4.7.2, кэш
 Cargo и LFS. Результат — во вкладке Actions репозитория, JUnit-отчёт GUT — артефакт `gut-junit`.

@@ -136,6 +136,9 @@ pub struct LevelFile {
     pub bounds: Rect,
     /// Высота земли, м.
     pub ground: f32,
+    /// Нижняя отметка уровня, м: от неё сборщик строит сплошные зоны (`support = "solid"`) —
+    /// так получаются стенки набережных. Ниже пола всех зон и дна всей воды.
+    pub base_y: f32,
     /// Зерно генератора случайных чисел уровня.
     pub seed: u64,
     /// Где и как появляется игрок.
@@ -182,7 +185,9 @@ pub struct OutdoorFile {
     pub blocks: Vec<Block>,
     /// Вода: канал, гавань.
     pub water: Vec<Water>,
-    /// Уличные лестницы (лестница крана).
+    /// Уличные лестницы и пандусы, по которым ходят; ступени и пандус строит сборщик.
+    pub stairs: Vec<StreetStair>,
+    /// Уличные лестницы, по которым лезут руками (лестница крана).
     pub ladders: Vec<Ladder>,
     /// Люки в мостовой (вход в подвал или сток).
     pub hatches: Vec<StreetHatch>,
@@ -202,6 +207,24 @@ pub struct Zone {
     pub surface: Surface,
     /// Вид зоны.
     pub kind: ZoneKind,
+    /// Что под полом зоны: сплошная опора, плита над открытым местом или ничего (пол строит
+    /// здание или блок).
+    pub support: ZoneSupport,
+    /// Толщина плиты, м. Обязательна ровно при `support = "slab"`.
+    pub slab_thickness: Option<f32>,
+}
+
+/// Что строит сборщик под полом зоны (ADR-0001, «Кто строит землю»). Вне зон и зданий — пустота.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ZoneSupport {
+    /// Сплошная коробка от `level.toml base_y` до `elevation`: земля, набережная, стена.
+    Solid,
+    /// Плита толщиной `slab_thickness` под полом, под ней открытое место (терраса над аркадой).
+    Slab,
+    /// Ничего: зона только описывает поверхность, высоту и вид для `zone_at` и `surface_at`, а пол
+    /// под ней строит здание (крыша, плита балкона или террасы) или блок.
+    None,
 }
 
 /// Вид зоны улицы.
@@ -250,6 +273,36 @@ pub struct Water {
     /// Выходы из воды — точки на кромке, где можно выбраться. К ним идут погоня и облава (Р67).
     /// Хотя бы один.
     pub exits: Vec<Point>,
+}
+
+/// Уличная лестница или пандус, по которым ходят. Ступени и пандус строит сборщик между `bottom`
+/// и `top`. Подъём одной ступени не выше предельной ступени игрока (`player.toml [steps]`), уклон
+/// пандуса не круче предела пола (`abilities.toml [ledge] floor_min_normal_y`).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StreetStair {
+    /// Id лестницы.
+    pub id: String,
+    /// Ступени или пандус.
+    pub kind: StreetStairKind,
+    /// Середина нижнего края, м. Лежит в границах уровня.
+    pub bottom: Point,
+    /// Середина верхнего края, м; выше `bottom`. Лежит в границах уровня.
+    pub top: Point,
+    /// Ширина поперёк подъёма, м.
+    pub width: f32,
+    /// Число ступеней. Обязательно ровно у `steps`.
+    pub step_count: Option<u32>,
+}
+
+/// Вид уличной лестницы.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StreetStairKind {
+    /// Ступени.
+    Steps,
+    /// Пандус — ровный наклон без ступеней.
+    Ramp,
 }
 
 /// Лестница, по которой лезут руками: стремянка, лестница к люку, пожарная (Т20). Охрана по ним

@@ -1,8 +1,8 @@
 //! Проверка ссылок: id уникальны, ссылки ведут на существующие сущности нужного вида.
 
 use stealth_core::level::{
-    Bell, Conversation, Dormer, GuardKind, GuardPoint, Key, KeyHolder, MAX_KEYS, Pickup,
-    PickupKind, Refuge, Reinforcement, ReinforcementTask, RoofKind, Safe,
+    Bell, Conversation, Dormer, GuardKind, GuardPoint, Key, KeyHolder, MAX_KEYS, MaskingSource,
+    Pickup, PickupKind, Refuge, Reinforcement, ReinforcementTask, RoofKind, Safe,
 };
 
 use crate::support::{assert_problem, assert_valid, building, minimal};
@@ -401,4 +401,28 @@ fn refuge_room_door_and_entrances_are_of_one_building() {
         ..refuge()
     };
     assert_problem(&raw, &["refuges[0]", ".entrances", "warehouse.v2", "shed"]);
+}
+
+/// Профиль маскирующего источника берётся из `noise.toml [masking]` поставляемых настроек.
+#[test]
+fn masking_source_profile_is_in_tuning() {
+    let source = |profile: &str| MaskingSource {
+        id: "harbor_crane".into(),
+        profile: profile.into(),
+        position: [1.0, 0.0, 1.0],
+    };
+    let mut raw = minimal();
+    raw.placement.masking_sources.push(source("crane"));
+    assert_valid(&raw);
+
+    let mut raw = minimal();
+    raw.placement.masking_sources.push(source("foghorn"));
+    assert_problem(
+        &raw,
+        &[
+            "placement.toml: masking_sources[0] \"harbor_crane\".profile",
+            "foghorn",
+            "noise.toml [masking]",
+        ],
+    );
 }

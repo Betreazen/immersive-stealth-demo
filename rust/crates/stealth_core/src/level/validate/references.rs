@@ -276,6 +276,17 @@ fn placement(p: &PlacementFile, ix: &Index<'_>, tuning: &GameTuning, v: &mut Val
     for (i, r) in p.refuges.iter().enumerate() {
         refuge(&mut v.scope(&at(PF, "refuges", i, &r.id)), r, ix);
     }
+    for (i, m) in p.masking_sources.iter().enumerate() {
+        if !tuning.noise.masking.contains_key(&m.profile) {
+            let mut s = v.scope(&at(PF, "masking_sources", i, &m.id));
+            missing(
+                &mut s,
+                "profile",
+                "профиля маскировки в noise.toml [masking]",
+                &m.profile,
+            );
+        }
+    }
     pickups(p, ix, v);
     keys(p, ix, v);
 }

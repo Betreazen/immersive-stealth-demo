@@ -3,6 +3,9 @@
 # Правило линии взгляда (интерьеры §1.5): на Таможенной улице (x −4,25…0,75) в полосе x −4,25…−3 —
 # ничего выше 2 м; выше 2 м — только там, где луч выше (повозка — при z ≤ 15).
 
+# Уличные лестницы и пандусы (ступени строит сборщик). Пока пусто: ступени из гавани и парадная
+# лестница — блоки ниже.
+stairs = []
 ladders = []
 # Люк для бочек трактира появится в задаче А6: он ведёт в погреб, а здания трактира ещё нет.
 hatches = []
@@ -17,6 +20,8 @@ rect = { min = [-8.0, 36.0], max = [-2.0, 47.0] }
 elevation = 0.0
 surface = "wood"
 kind = "street"
+support = "slab"              # пирс над водой гавани: под настилом вода, не сплошная опора
+slab_thickness = 0.4
 
 [[zones]]
 id = "quay"
@@ -24,6 +29,7 @@ rect = { min = [-27.0, 30.0], max = [41.0, 36.0] }
 elevation = 0.0
 surface = "stone"
 kind = "street"
+support = "solid"
 
 [[zones]]
 id = "canal_quay"
@@ -31,6 +37,7 @@ rect = { min = [-27.0, -23.5], max = [-24.0, 30.0] }
 elevation = 0.0
 surface = "stone"
 kind = "street"
+support = "solid"
 
 [[zones]]
 id = "customs_street"
@@ -38,6 +45,7 @@ rect = { min = [-4.25, -23.5], max = [0.75, 30.0] }
 elevation = 0.0
 surface = "stone"
 kind = "street"
+support = "solid"
 
 [[zones]]
 id = "lane_south"
@@ -45,6 +53,7 @@ rect = { min = [-24.0, 16.0], max = [-4.25, 18.5] }
 elevation = 0.0
 surface = "stone"
 kind = "street"
+support = "solid"
 
 [[zones]]
 id = "lane_north"
@@ -52,6 +61,7 @@ rect = { min = [-24.0, -2.5], max = [-4.25, 0.0] }
 elevation = 0.0
 surface = "stone"
 kind = "street"
+support = "solid"
 
 [[zones]]
 id = "tavern_yard"
@@ -59,6 +69,7 @@ rect = { min = [-24.0, -23.5], max = [-4.25, -12.0] }
 elevation = 0.0
 surface = "stone"
 kind = "yard"
+support = "solid"
 
 [[zones]]
 id = "wall_lane"
@@ -66,6 +77,7 @@ rect = { min = [-27.0, -26.0], max = [24.5, -23.5] }
 elevation = 0.0
 surface = "stone"
 kind = "street"
+support = "solid"
 
 [[zones]]
 id = "crane_yard"
@@ -73,6 +85,7 @@ rect = { min = [0.75, 13.0], max = [24.5, 19.0] }
 elevation = 0.0
 surface = "stone"
 kind = "yard"
+support = "solid"
 
 [[zones]]
 id = "east_alley"
@@ -80,6 +93,7 @@ rect = { min = [24.5, -34.0], max = [27.0, 30.0] }
 elevation = 0.0
 surface = "stone"
 kind = "street"
+support = "solid"
 
 [[zones]]
 id = "estate_yard"
@@ -87,6 +101,7 @@ rect = { min = [-15.0, -40.0], max = [23.5, -27.0] }
 elevation = 0.0
 surface = "stone"
 kind = "yard"
+support = "solid"
 
 [[zones]]
 id = "estate_front_east"
@@ -94,6 +109,7 @@ rect = { min = [10.0, -44.0], max = [23.5, -40.0] }
 elevation = 0.0
 surface = "stone"
 kind = "yard"
+support = "solid"
 
 [[zones]]
 id = "estate_front_west"
@@ -101,6 +117,7 @@ rect = { min = [-14.0, -44.0], max = [-10.0, -40.0] }
 elevation = 0.0
 surface = "stone"
 kind = "yard"
+support = "solid"
 
 # Аркада под террасой: крытый проход на земле.
 [[zones]]
@@ -109,6 +126,7 @@ rect = { min = [-10.0, -44.0], max = [10.0, -40.0] }
 elevation = 0.0
 surface = "stone"
 kind = "yard"
+support = "solid"
 
 # Терраса особняка на 4,5 над аркадой: по ней ходит цель (её плиту и опоры строит файл особняка, А4).
 [[zones]]
@@ -117,6 +135,8 @@ rect = { min = [-10.0, -44.0], max = [10.0, -40.0] }
 elevation = 4.5
 surface = "stone"
 kind = "yard"
+support = "slab"              # под террасой — аркада
+slab_thickness = 0.4
 
 [[zones]]
 id = "west_yard"
@@ -124,6 +144,7 @@ rect = { min = [-26.0, -58.0], max = [-14.0, -40.0] }
 elevation = 0.0
 surface = "stone"
 kind = "yard"
+support = "solid"
 
 # Крыша таможенного склада: по ней ходит дозорный (`RoofWatch`).
 [[zones]]
@@ -132,6 +153,7 @@ rect = { min = [0.75, -12.0], max = [24.5, 13.0] }
 elevation = 11.6
 surface = "slate"
 kind = "roof"
+support = "none"              # крышу строит здание склада
 
 # Верх стены усадьбы. Под башней-караульной (x −13…−8) стены нет: там здание.
 [[zones]]
@@ -140,6 +162,7 @@ rect = { min = [-27.0, -27.0], max = [-13.0, -26.0] }
 elevation = 4.5
 surface = "stone"
 kind = "wall"
+support = "solid"
 
 [[zones]]
 id = "wall_south_gate"
@@ -147,6 +170,7 @@ rect = { min = [-8.0, -27.0], max = [-2.5, -26.0] }
 elevation = 4.5
 surface = "stone"
 kind = "wall"
+support = "solid"
 
 [[zones]]
 id = "wall_south_east"
@@ -154,6 +178,7 @@ rect = { min = [2.5, -27.0], max = [24.5, -26.0] }
 elevation = 4.5
 surface = "stone"
 kind = "wall"
+support = "solid"
 
 [[zones]]
 id = "wall_west"
@@ -161,6 +186,7 @@ rect = { min = [-27.0, -63.0], max = [-26.0, -27.0] }
 elevation = 4.5
 surface = "stone"
 kind = "wall"
+support = "solid"
 
 [[zones]]
 id = "wall_east"
@@ -168,6 +194,7 @@ rect = { min = [23.5, -63.0], max = [24.5, -27.0] }
 elevation = 4.5
 surface = "stone"
 kind = "wall"
+support = "solid"
 
 # ---------------------------------------------------------------------------------------------
 # Стена усадьбы: ворота — проём x −2,5…2,5 без перемычки, столбы вровень со стеной 4,5 (О4).

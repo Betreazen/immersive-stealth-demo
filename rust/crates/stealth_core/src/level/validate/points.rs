@@ -39,8 +39,8 @@ pub(super) fn check(raw: &RawLevel, v: &mut Validator) {
     }
 }
 
-/// Геометрия улицы и зданий в границах уровня: зоны, блоки, выходы из воды, люки, пятна зданий,
-/// лестницы и основания входов.
+/// Геометрия улицы и зданий в границах уровня: зоны, уличные лестницы, блоки, выходы из воды, люки,
+/// пятна зданий, лестницы и основания входов.
 fn world(raw: &RawLevel, bounds: &Rect, v: &mut Validator) {
     let inb = |s: &mut Scope<'_>, field: &str, p: Point| in_bounds(s, field, p, bounds);
     let flat = |[x, z]: [f32; 2]| [x, 0.0, z];
@@ -51,6 +51,11 @@ fn world(raw: &RawLevel, bounds: &Rect, v: &mut Validator) {
         rect(&mut s, "rect", &z.rect);
         inb(&mut s, "rect.min", flat(z.rect.min));
         inb(&mut s, "rect.max", flat(z.rect.max));
+    }
+    for (i, st) in o.stairs.iter().enumerate() {
+        let mut s = v.scope(&at(of, "stairs", i, &st.id));
+        inb(&mut s, "bottom", st.bottom);
+        inb(&mut s, "top", st.top);
     }
     for (i, h) in o.hatches.iter().enumerate() {
         inb(

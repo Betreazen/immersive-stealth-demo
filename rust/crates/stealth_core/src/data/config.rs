@@ -406,6 +406,28 @@ mod tests {
     }
 
     #[test]
+    fn window_openings_are_validated() {
+        assert_rejected(
+            "player",
+            "window_niche_min_depth = 0.5",
+            "window_niche_min_depth = 0.0",
+            "player.openings.window_niche_min_depth",
+        );
+        assert_rejected(
+            "player",
+            "window_sill_min_height = 0.6",
+            "window_sill_min_height = -0.6",
+            "player.openings.window_sill_min_height",
+        );
+        assert_rejected(
+            "player",
+            "window_sill_max_height = 1.5",
+            "window_sill_max_height = 0.5",
+            "player.openings.window_sill_max_height",
+        );
+    }
+
+    #[test]
     fn blink_rules_are_validated() {
         assert_rejected(
             "abilities",
@@ -646,5 +668,53 @@ mod tests {
             panic!("{r:?}")
         };
         assert!(problems.iter().any(|p| p.contains("shout")));
+    }
+
+    #[test]
+    fn shipped_masking_profiles_are_read() {
+        let t = tuning();
+        let names: Vec<&str> = t.noise.masking.keys().map(String::as_str).collect();
+        assert_eq!(names, ["clock", "crane", "surf"]);
+        assert_eq!(t.noise.masking["surf"].rest_times.len(), 6);
+    }
+
+    #[test]
+    fn masking_profiles_are_validated() {
+        assert_rejected(
+            "noise",
+            "warning_time = 3.0",
+            "warning_time = 0.0",
+            "noise.masking.crane.warning_time",
+        );
+        assert_rejected(
+            "noise",
+            "active_time = 11.0",
+            "active_time = -1.0",
+            "noise.masking.clock.active_time",
+        );
+        assert_rejected(
+            "noise",
+            "radius = 8.0",
+            "radius = 0.0",
+            "noise.masking.surf.radius",
+        );
+        assert_rejected(
+            "noise",
+            "rest_times = [30.0]",
+            "rest_times = []",
+            "noise.masking.crane.rest_times",
+        );
+        assert_rejected(
+            "noise",
+            "rest_times = [5.0, 4.0,",
+            "rest_times = [5.0, 0.0,",
+            "noise.masking.surf.rest_times[1]",
+        );
+    }
+
+    #[test]
+    fn masking_profile_with_a_missing_field_is_a_parse_error() {
+        let r = load_with_override("noise", |t| t.replacen("radius = 14.0", "", 1));
+        assert!(matches!(r, Err(ConfigError::Parse { .. })), "{r:?}");
     }
 }
