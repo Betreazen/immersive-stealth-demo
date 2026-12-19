@@ -7,7 +7,7 @@ use crate::config::Validator;
 use crate::level::schema::{
     Bell, Block, BuildingFile, Checkpoint, Conversation, Door, Dormer, Entrance, Guard, Hazard,
     HideSpot, Key, Ladder, Light, MaskingSource, Objective, Pickup, RawLevel, Refuge, Room, Route,
-    Safe, SearchPoint, Stair, StreetHatch, Void, Water, Zone,
+    Safe, SearchPoint, Stair, StreetHatch, StreetStair, Void, Water, Zone,
 };
 
 /// Сущности уровня по id. При повторе id в указатель идёт первая запись (сам повтор сообщает
@@ -89,6 +89,7 @@ has_id!(
     Water,
     Ladder,
     StreetHatch,
+    StreetStair,
     Entrance,
     Door,
     Room,
@@ -147,6 +148,7 @@ fn entries(raw: &RawLevel) -> Vec<Entry<'_>> {
     add(&mut out, of, "zones", &o.zones, None);
     add(&mut out, of, "blocks", &o.blocks, None);
     add(&mut out, of, "water", &o.water, None);
+    add(&mut out, of, "stairs", &o.stairs, None);
     add(&mut out, of, "ladders", &o.ladders, None);
     add(&mut out, of, "hatches", &o.hatches, None);
     for b in &raw.buildings {

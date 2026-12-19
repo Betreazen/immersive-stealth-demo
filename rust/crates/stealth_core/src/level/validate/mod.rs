@@ -1,8 +1,9 @@
-//! Проверка данных уровня (ADR-0001, «Проверка в ядре»): ссылки, геометрия, правила игрока из
-//! настроек, вода. Все ошибки собираются одним списком с путём до поля:
+//! Проверка данных уровня (ADR-0001, «Проверка в ядре»): ссылки, геометрия, земля и уличные
+//! лестницы, правила игрока из настроек, вода. Все ошибки собираются одним списком с путём до поля:
 //! `buildings/warehouse.toml: entrances[0] "warehouse.v1".door: нет двери «warehouse.d9» …`.
 
 mod geometry;
+mod ground;
 mod index;
 mod player;
 mod points;
@@ -15,7 +16,7 @@ use crate::error::ConfigResult;
 
 pub use references::MAX_KEYS;
 
-/// Проверяет ссылки, геометрию, правила игрока и воду. Ошибки — одним списком с путём до поля.
+/// Проверяет ссылки, геометрию, землю, правила игрока и воду. Ошибки — списком с путём до поля.
 pub fn validate(raw: &RawLevel, tuning: &GameTuning) -> ConfigResult<()> {
     let mut v = Validator::default();
     let index = index::Index::build(raw, &mut v);
@@ -24,6 +25,7 @@ pub fn validate(raw: &RawLevel, tuning: &GameTuning) -> ConfigResult<()> {
     points::check(raw, &mut v);
     player::check(raw, tuning, &mut v);
     water::check(raw, tuning, &mut v);
+    ground::check(raw, tuning, &mut v);
     v.finish()
 }
 
