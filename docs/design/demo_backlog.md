@@ -536,6 +536,9 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
   с настройками `LampPreset`, плюс группа `stealth_light` для прочих; освещённость точки =
   затухание по дальности × луч тени; бюджет лучей за кадр;
   индикатор `game/ui/hud/light_indicator.gd`.
+- **Индикатор тени (Р89):** индикатор у прицела и лёгкое обесцвечивание экрана в глубокой тени; оба
+  выключаются (Р88); сила обесцвечивания — согласовать с «живописным» фильтром и цветокоррекцией на
+  этапе арта. Тест `desaturation_follows_shadow_and_toggle`.
 - **TOML:** `perception.toml [light]` (`dark_threshold`, `dark_factor`, `always_seen_distance`);
   `simulation.toml [light] max_rays_per_tick`.
 - **Тесты:** юнит `darkness_slows_detection`, `point_blank_ignores_darkness`; интеграция
@@ -749,7 +752,7 @@ API ядро ↔ gdext ↔ Godot, форматы данных и схемы, с�
 - **Настройки (Р88):** выключатель каждого элемента HUD; поле зрения; покачивание и эффекты поля
   зрения; удержание или переключение для выглядывания и рывка; субтитры; вертикальная
   чувствительность; раскладка клавиш; ограничитель кадров.
-- **Индикатор тени** — ждёт решения владельца (раздел 4.15 решений).
+- **Индикатор тени (Р89):** у прицела и обесцвечивание в глубокой тени, оба с выключателем.
 - **Тесты:** `health_hidden_when_high`, `energy_shown_below_blink_cost`, `bars_shown_after_change`,
   `guard_marker_from_head_turn_level`, `guard_marker_hidden_beyond_25m`, `hud_element_toggle_hides`,
   `lean_toggle_mode`.
