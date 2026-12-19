@@ -14,12 +14,8 @@ pub fn shipped_tuning_dir() -> PathBuf {
 
 /// Настройки игры из поставляемых файлов. Тесты ядра проверяют поведение на реальных числах.
 pub fn tuning() -> GameTuning {
-    let dir = shipped_tuning_dir();
-    GameTuning::load_with(|domain| {
-        let path = dir.join(format!("{domain}.toml"));
-        std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
-    })
-    .unwrap_or_else(|e| panic!("поставляемые настройки не загрузились: {e}"))
+    GameTuning::load_dir(&shipped_tuning_dir())
+        .unwrap_or_else(|e| panic!("поставляемые настройки не загрузились: {e}"))
 }
 
 /// Мир из осе-ориентированных коробок для проверки перемещений.

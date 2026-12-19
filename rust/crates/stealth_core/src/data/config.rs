@@ -8,6 +8,7 @@
 //! Единицы в данных — человеческие: метры, секунды, градусы. Перевод в радианы делают методы-хелперы.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::Deserialize;
 
@@ -59,6 +60,15 @@ impl GameTuning {
         };
         tuning.validate()?;
         Ok(tuning)
+    }
+
+    /// Читает настройки из каталога `dir` с диска (`<домен>.toml`). Для тестов и инструментов;
+    /// игра читает файлы через Godot.
+    pub fn load_dir(dir: &Path) -> ConfigResult<Self> {
+        Self::load_with(|domain| {
+            let path = dir.join(format!("{domain}.toml"));
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+        })
     }
 
     /// Проверяет диапазоны и связи между полями. Вызывается при каждой загрузке.

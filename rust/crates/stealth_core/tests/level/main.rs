@@ -8,4 +8,5 @@ mod player_rules;
 mod query;
 mod references;
 mod schema;
+mod shipped;
 mod water;

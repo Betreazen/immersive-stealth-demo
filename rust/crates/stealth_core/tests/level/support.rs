@@ -13,14 +13,15 @@ pub fn fixture_dir(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// Поставляемые данные игры: `game/data/`.
+pub fn game_data_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../game/data")
+}
+
 /// Настройки игры из поставляемых файлов: правила игрока проверяются на реальных числах.
 pub fn tuning() -> GameTuning {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../game/data/tuning");
-    GameTuning::load_with(|domain| {
-        let path = dir.join(format!("{domain}.toml"));
-        std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
-    })
-    .unwrap_or_else(|e| panic!("поставляемые настройки не загрузились: {e}"))
+    GameTuning::load_dir(&game_data_dir().join("tuning"))
+        .unwrap_or_else(|e| panic!("поставляемые настройки не загрузились: {e}"))
 }
 
 /// Минимальная фикстура, прочитанная без проверки.
