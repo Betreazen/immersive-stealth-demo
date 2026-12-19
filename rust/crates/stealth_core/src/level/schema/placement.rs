@@ -317,7 +317,7 @@ pub enum HazardStageKind {
 pub struct MaskingSource {
     /// Id источника.
     pub id: String,
-    /// Профиль источника в настройках шума (фазы, зона).
+    /// Профиль источника из `noise.toml [masking]` (фазы, радиус).
     pub profile: String,
     /// Где источник.
     pub position: Point,

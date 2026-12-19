@@ -41,3 +41,25 @@ slide = "minor"
 blink_arrival = "minor"
 takedown = "major"
 body_fall = "major"
+
+# Маскирующие источники (Р51, Р76): громкий звук по расписанию глушит минорный шум игрока в радиусе.
+# Цикл: предупреждение warning_time → звук active_time → тишина rest_times[k] (по кругу) → снова.
+# Уровень ставит источник в placement.toml [[masking_sources]] и ссылается на профиль по имени.
+# Правило «глушится только минорный шум» — в ядре (Т14), не поле.
+[masking.crane]
+warning_time = 3.0            # с: скрип перед подъёмом груза
+active_time = 12.0            # с: лебёдка работает
+rest_times = [30.0]           # с: между подъёмами
+radius = 14.0                 # м
+
+[masking.clock]
+warning_time = 2.0
+active_time = 11.0
+rest_times = [77.0]
+radius = 35.0
+
+[masking.surf]
+warning_time = 1.0
+active_time = 2.0
+rest_times = [5.0, 4.0, 6.0, 5.0, 6.0, 4.0]   # по кругу
+radius = 8.0                  # от кромки воды; форму источника задаёт уровень

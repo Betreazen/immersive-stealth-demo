@@ -1,4 +1,5 @@
-//! Шум (`noise.toml`): распространение, шаги, подкат, приземление, события и классы угрозы.
+//! Шум (`noise.toml`): распространение, шаги, подкат, приземление, события, классы угрозы и
+//! профили маскирующих источников.
 
 use std::collections::BTreeMap;
 
@@ -17,6 +18,38 @@ pub struct NoiseTuning {
     pub events: BTreeMap<String, f32>,
     /// Класс угрозы каждого подозрительного шума: шаги, приземление, события.
     pub threat: BTreeMap<String, crate::noise::NoiseThreat>,
+    /// Профили маскирующих источников (Р51, Р76) по имени: на них ссылается
+    /// `placement.toml [[masking_sources]].profile`.
+    pub masking: BTreeMap<String, MaskingProfile>,
+}
+
+/// Маскирующий источник: цикл «предупреждение → звук → тишина». Пока звучит, минорный шум игрока в
+/// радиусе глушится (правило — в ядре, Т14).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct MaskingProfile {
+    /// Предупреждение перед звуком, с: игрок успевает приготовиться.
+    pub warning_time: f32,
+    /// Сколько длится звук, с.
+    pub active_time: f32,
+    /// Паузы тишины между звуками, с: берутся по кругу. Хотя бы одна.
+    pub rest_times: Vec<f32>,
+    /// Радиус маскировки, м. Форму источника (точка, кромка воды) задаёт уровень.
+    pub radius: f32,
+}
+
+impl Validate for MaskingProfile {
+    fn validate(&self, s: &mut Scope<'_>) {
+        s.positive("warning_time", self.warning_time);
+        s.positive("active_time", self.active_time);
+        s.positive("radius", self.radius);
+        if self.rest_times.is_empty() {
+            s.fail("rest_times", "нужна хотя бы одна пауза");
+        }
+        for (i, &rest) in self.rest_times.iter().enumerate() {
+            s.positive(&format!("rest_times[{i}]"), rest);
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -102,6 +135,9 @@ impl Validate for NoiseTuning {
             if !crate::noise::threat_kinds().any(|k| k == kind) {
                 s.fail("threat", format!("неизвестный шум «{kind}»"));
             }
+        }
+        for (name, profile) in &self.masking {
+            profile.validate(&mut s.scope(&format!("masking.{name}")));
         }
     }
 }
