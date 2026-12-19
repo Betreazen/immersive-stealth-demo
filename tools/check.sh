@@ -2,7 +2,8 @@
 # Одна команда проверки проекта (ADR-0021). Тот же скрипт — локально, в хуке и в CI.
 #
 #   tools/check.sh           все шаги
-#   tools/check.sh --quick   происхождение ассетов, ловушки LFS, отчёт проверки текстур, fmt, clippy,
+#   tools/check.sh --quick   свежесть расширения (сборка, если Rust новее библиотеки), происхождение
+#                            ассетов, ловушки LFS, отчёт проверки текстур, fmt, clippy,
 #                            проверка скриптов
 #                            (для хука перед коммитом)
 #
@@ -30,6 +31,12 @@ godot_run() {  # godot_run "<что>" <аргументы Godot...>
   local what="$1"; shift
   bash tools/heavy.sh cpu "$what" -- timeout "$GODOT_TIMEOUT" "$GODOT" --headless --path game "$@"
 }
+
+if (( QUICK == 1 )); then
+  # Устаревшая библиотека после слияния ветки с Rust-изменениями ломает проверку скриптов.
+  step "свежесть расширения"
+  GODOT="$GODOT" bash tools/ensure_extension.sh
+fi
 
 step "происхождение ассетов"
 bash tools/check_provenance.sh

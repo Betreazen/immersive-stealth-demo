@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Из скилла gdscript-knowledge (scripts/check_scripts.sh), проверено на Godot 4.7.2.
 # Отличия от оригинала: запускается из любого места и проверяет проект game/ этого репозитория;
-# при устаревшем кеше классов сам один раз импортирует проект и повторяет проверку.
+# при устаревшей библиотеке расширения сам её собирает (tools/ensure_extension.sh), а при устаревшем
+# кеше классов сам один раз импортирует проект и повторяет проверку.
 #
 # Проверяет все .gd проекта game/ настоящим компилятором GDScript (через check_scripts.gd, Godot 4.5+).
 # Проект должен быть импортирован (`godot --headless --path game --import`). Если проверка упала
@@ -44,8 +45,12 @@ stale_cache() {
   [ "$failed" -ne 0 ] && printf '%s\n' "$out" | grep -qE 'Identifier ("[^"]*" )?not (found|declared)|Could not find type'
 }
 
+# Самопочинка 1: библиотека расширения старше исходников Rust (слияние ветки с новым gdext-классом:
+# одного импорта мало) — сборка и импорт до проверки (tools/ensure_extension.sh).
+bash "$here/ensure_extension.sh" || exit 1
+
 check_once
-# Самопочинка: один раз импорт (меняет только .godot/, вне git) и повторная проверка.
+# Самопочинка 2: один раз импорт (меняет только .godot/, вне git) и повторная проверка.
 if stale_cache; then
   echo "кеш классов устарел — импорт и повторная проверка"
   if bash "$here/heavy.sh" cpu "godot import (check_scripts)" -- \
