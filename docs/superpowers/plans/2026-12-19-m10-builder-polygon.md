@@ -23,6 +23,12 @@
 
 ---
 
+### Task 0: мелочи ревью М8в (до остального)
+
+- [ ] `level/validate/ground.rs`: у `slab` — `elevation − slab_thickness > base_y`; сравнения с `base_y` через `!(base < y)`, чтобы NaN давал ошибку; подъём ступени — с допуском `ledge.surface_skin`, как окна; ошибка площадки ступени — на поле `top`/`bottom`, а не `step_count`; комментарий поля `base_y` в `schema/mod.rs` — «ниже пола зон и дна воды; подвалы зданий отвечают за себя сами».
+- [ ] `tools/ensure_extension.sh`: в `find` — ещё `rust/rust-toolchain.toml`, `rust/.cargo`, `rust/crates/*/build.rs` (несуществующие пропускать); вывод импорта при ошибке — в лог и печать лога. `build_extension.sh`: «возможно, её держит запущенный Godot».
+- [ ] Тест отказа уличной ступени выше предела (если его ещё нет).
+
 ### Task 1 (М10а): полигон данными
 
 **Files:** `game/data/levels/test_polygon/{level,outdoor,lights,placement,routes,mission,metrics}.toml`, `buildings/test_house.toml`, `buildings/test_kiosk.toml` (маленькое здание с `ground > 0` или без входа — по месту); сцена `game/levels/test_polygon/interiors/test_house.tscn` (корень `Interior`, ADR-0002).
