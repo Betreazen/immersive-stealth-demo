@@ -2,12 +2,16 @@ extends GutTest
 ## Все пути настроек, которые запрашивает GDScript, существуют (ADR-0006).
 ##
 ## Скрипты объявляют пути константами `*_PATH` вверху файла; тест собирает их простым разбором текста
-## во всех `.gd` проекта (кроме `addons/` и `.godot/`) и спрашивает каждый у `GameConfig.get`.
-## Пути, собранные из частей (архетип → профиль), проверяются по своим константам-префиксам.
+## во всех `.gd` проекта (кроме `addons/` и `.godot/`) и спрашивает каждый у `GameConfig.value`.
+## Правило: константа пути — обычная строка `"…"` (не `&"…"`) с точкой внутри, иначе тест её не
+## увидит; константы `*_PATH` без точки и пути файлов `res://` в настройки не смотрят и пропускаются.
+## Пути, собранные из частей (архетип → профиль, GuardTuningPaths), перечислены явным списком.
 
 const TUNING_DIRECTORY := "res://data/tuning"
 const SKIPPED_DIRECTORIES: Array[String] = ["res://addons", "res://.godot"]
 const PATH_CONSTANT := "(?m)^const\\s+([A-Z0-9_]+_PATH)\\s*(?::=|:\\s*String\\s*=)\\s*\"([^\"]+)\""
+## Архетипы guards.toml.
+const ARCHETYPES: Array[StringName] = [&"guard", &"noble"]
 
 
 func test_every_tuning_path_in_scripts_exists() -> void:
@@ -18,26 +22,50 @@ func test_every_tuning_path_in_scripts_exists() -> void:
 	var paths := _collect_paths("res://")
 	assert_gt(paths.size(), 0, "в скриптах есть пути настроек")
 	for path: String in paths:
-		assert_not_null(config.get(path), "настройка «%s» (%s)" % [path, paths[path]])
+		assert_not_null(config.value(path), "настройка «%s» (%s)" % [path, paths[path]])
 
 
-func test_get_returns_numbers_and_section_returns_tables() -> void:
+## Полные составные пути для каждого архетипа: те, что собирают GuardTuningPaths и guard.gd.
+func test_composite_guard_paths_exist() -> void:
 	var config := GameConfig.load_from(TUNING_DIRECTORY)
-	assert_eq(typeof(config.get("player.locomotion.walk_speed")), TYPE_FLOAT, "число — float")
-	assert_eq(typeof(config.get("simulation.perception.max_sensor_updates_per_tick")), TYPE_INT, "целое — int")
+	var paths: Array[String] = [
+		"guards.archetypes.guard.perception",
+		"guards.archetypes.guard.behaviour",
+		"guards.archetypes.noble.perception",
+		"guards.archetypes.noble.behaviour",
+		"perception.profiles.guard.vision",
+		"perception.profiles.noble.vision",
+		"guards.behaviours.guard.arrive_distance",
+		"guards.behaviours.noble.arrive_distance",
+	]
+	for path: String in paths:
+		assert_not_null(config.value(path), "настройка «%s»" % path)
+	for archetype: StringName in ARCHETYPES:
+		var vision := GuardTuningPaths.vision(config, archetype)
+		assert_true(vision.has("near_range"), "зрение архетипа %s" % archetype)
+		var behaviour := GuardTuningPaths.behaviour(config, archetype)
+		assert_true(behaviour.has(Guard.ARRIVE_DISTANCE_KEY), "поведение архетипа %s" % archetype)
+
+
+func test_value_returns_numbers_and_section_returns_tables() -> void:
+	var config := GameConfig.load_from(TUNING_DIRECTORY)
+	assert_eq(typeof(config.value("player.locomotion.walk_speed")), TYPE_FLOAT, "число — float")
+	assert_eq(typeof(config.value("simulation.perception.max_sensor_updates_per_tick")), TYPE_INT, "целое — int")
 	var camera := config.section("player.camera")
 	assert_true(camera.has("fov_deg"), "раздел камеры содержит fov_deg")
-	assert_eq(camera["fov_deg"], config.get("player.camera.fov_deg"), "раздел и путь дают одно значение")
+	assert_eq(camera["fov_deg"], config.value("player.camera.fov_deg"), "раздел и путь дают одно значение")
 
 
-## Путь → «файл: константа» для всех констант `*_PATH` в скриптах под `directory`.
+## Путь → «файл: константа» для всех констант путей настроек в скриптах под `directory`.
 func _collect_paths(directory: String) -> Dictionary:
 	var found := {}
 	var regex := RegEx.create_from_string(PATH_CONSTANT)
 	for file: String in _scripts(directory):
 		var text := FileAccess.get_file_as_string(file)
 		for m: RegExMatch in regex.search_all(text):
-			found[m.get_string(2)] = "%s: %s" % [file, m.get_string(1)]
+			var path := m.get_string(2)
+			if path.contains(".") and not path.begins_with("res://"):
+				found[path] = "%s: %s" % [file, m.get_string(1)]
 	return found
 
 

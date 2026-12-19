@@ -156,6 +156,12 @@ impl GameTuning {
         }
     }
 
+    /// Те же настройки деревом TOML (таблица доменов, как в файлах): по нему слой движка отдаёт
+    /// значения по пути (`player.locomotion.walk_speed`).
+    pub fn to_tree(&self) -> ConfigResult<toml::Value> {
+        to_tree(self)
+    }
+
     /// Профиль архетипа охранника по идентификатору.
     pub fn archetype(&self, id: &str) -> ConfigResult<&GuardArchetype> {
         self.guards
@@ -198,6 +204,10 @@ impl GameTuning {
     }
 }
 
+fn to_tree<T: Serialize>(value: &T) -> ConfigResult<toml::Value> {
+    toml::Value::try_from(value).map_err(|e| ConfigError::Tree(e.to_string()))
+}
+
 fn parse<T: for<'de> Deserialize<'de>>(domain: &str, text: &str) -> ConfigResult<T> {
     toml::from_str(text).map_err(|e| ConfigError::Parse {
         domain: domain.to_owned(),
@@ -209,6 +219,7 @@ fn parse<T: for<'de> Deserialize<'de>>(domain: &str, text: &str) -> ConfigResult
 mod tests {
     use super::*;
     use crate::test_support::{shipped_tuning_dir, tuning};
+    use std::collections::BTreeMap;
 
     fn read_shipped(domain: &str) -> String {
         std::fs::read_to_string(shipped_tuning_dir().join(format!("{domain}.toml"))).unwrap()
@@ -234,7 +245,7 @@ mod tests {
     }
 
     /// Дерево настроек повторяет файлы: каждый домен, записанный обратно в TOML, читается в то же
-    /// значение. На этом держится доступ по пути из GDScript (`GameConfig.get`).
+    /// значение. На этом держится доступ по пути из GDScript (`GameConfig.value`).
     #[test]
     fn serialized_tuning_round_trips_through_domain_files() {
         let t = tuning();
@@ -249,6 +260,15 @@ mod tests {
             walk.as_float(),
             Some(f64::from(t.player.locomotion.walk_speed))
         );
+    }
+
+    /// Ветка отказа перевода в дерево: у TOML ключи — только строки.
+    #[test]
+    fn untranslatable_value_is_a_tree_error() {
+        let bad = BTreeMap::from([((1u8, 2u8), 1.0f32)]);
+        let r = to_tree(&bad);
+        assert!(matches!(r, Err(ConfigError::Tree(_))), "{r:?}");
+        assert!(tuning().to_tree().is_ok());
     }
 
     #[test]

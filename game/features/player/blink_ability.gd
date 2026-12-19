@@ -25,7 +25,7 @@ func bind(player: Player) -> void:
 
 
 func configure(config: GameConfig) -> void:
-	_cooldown = config.get(COOLDOWN_PATH)
+	_cooldown = config.value(COOLDOWN_PATH)
 
 
 ## Вызывается игроком каждый физический кадр. `allowed` — разрешены ли способности в текущем состоянии.

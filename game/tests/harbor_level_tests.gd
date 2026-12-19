@@ -538,4 +538,4 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _stand_eye_height(main: Main) -> float:
-	return main.context.config.get(STAND_EYE_HEIGHT_PATH)
+	return main.context.config.value(STAND_EYE_HEIGHT_PATH)

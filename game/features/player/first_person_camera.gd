@@ -63,11 +63,11 @@ class ViewSample:
 ## `body` — тело игрока: его поворот по горизонтали — это рысканье взгляда. `feel` — ощущения камеры
 ## (пружина выглядывания).
 func configure(config: GameConfig, body: Node3D, feel: ViewFeel) -> void:
-	_fov_deg = config.get(FOV_PATH)
-	_mouse_sensitivity = config.get(MOUSE_SENSITIVITY_PATH)
-	_pitch_limit_deg = config.get(PITCH_LIMIT_PATH)
-	_lean_distance = config.get(LEAN_DISTANCE_PATH)
-	_lean_roll_deg = config.get(LEAN_ROLL_PATH)
+	_fov_deg = config.value(FOV_PATH)
+	_mouse_sensitivity = config.value(MOUSE_SENSITIVITY_PATH)
+	_pitch_limit_deg = config.value(PITCH_LIMIT_PATH)
+	_lean_distance = config.value(LEAN_DISTANCE_PATH)
+	_lean_roll_deg = config.value(LEAN_ROLL_PATH)
 	_configured = true
 	_body = body
 	_feel = feel

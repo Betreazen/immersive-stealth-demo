@@ -125,7 +125,7 @@ func test_config_loads() -> bool:
 	var config := GameConfig.load_from("res://data/tuning")
 	_check(config != null, "настройки загружаются")
 	if config != null:
-		_check(float(config.get(FOV_PATH)) > 0.0, "камера получила поле зрения из настроек")
+		_check(float(config.value(FOV_PATH)) > 0.0, "камера получила поле зрения из настроек")
 		_check(config.has_archetype(&"guard"), "есть архетип guard")
 	return true
 
@@ -619,8 +619,8 @@ func test_blink_cooldown_is_one_second() -> bool:
 ## Урон от падения (Р53): 5 м — ничего, 10 м — ранен, 20 м — смерть и провал миссии.
 func test_fall_damage_thresholds() -> bool:
 	var config := GameConfig.load_from("res://data/tuning")
-	var min_height: float = config.get(FALL_DAMAGE_MIN_HEIGHT_PATH)
-	var lethal_height: float = config.get(FALL_DAMAGE_LETHAL_HEIGHT_PATH)
+	var min_height: float = config.value(FALL_DAMAGE_MIN_HEIGHT_PATH)
+	var lethal_height: float = config.value(FALL_DAMAGE_LETHAL_HEIGHT_PATH)
 	_check(absf(min_height - 8.0) < 1e-6 and absf(lethal_height - 17.0) < 1e-6, "пороги 8 / 17 м")
 	for case: Array in [[5.0, 0, false], [10.0, 1, false], [20.0, 0, true]]:
 		var main := await _boot()
@@ -845,7 +845,7 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 
 ## Число из настроек по пути (`*_PATH` вверху файла).
 func _tuning(main: Main, path: String) -> float:
-	return main.context.config.get(path)
+	return main.context.config.value(path)
 
 
 ## Строит у точки `origin` пол, лестницу из `count` ступеней (подъём `rise`, глубина `depth`) вдоль −Z

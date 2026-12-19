@@ -10,9 +10,9 @@ signal caught_intruder(guard: Guard)
 ## Охранник устранён.
 signal incapacitated(guard: Guard)
 
-## Пути настроек (ADR-0006; проверяет test_config_paths.gd): архетип → профиль поведения.
-const ARCHETYPES_PATH := "guards.archetypes"
-const BEHAVIOURS_PATH := "guards.behaviours"
+## Ключ профиля поведения (`guards.behaviours.<профиль>`): дистанция «точка маршрута достигнута».
+## Профиль архетипа находит GuardTuningPaths; полные пути проверяет test_config_paths.gd.
+const ARRIVE_DISTANCE_KEY := "arrive_distance"
 
 ## Архетип из guards.toml: профиль восприятия и поведения.
 @export var archetype: StringName = &"guard"
@@ -127,11 +127,10 @@ func receive_takedown() -> void:
 
 
 func _refresh_tuning() -> void:
-	var config := _context.config
-	if not config.has_archetype(archetype):
-		return  # Об ошибке скажет создание мозга в bind_context.
-	var behaviour: String = config.get("%s.%s.behaviour" % [ARCHETYPES_PATH, archetype])
-	_arrive_distance = config.get("%s.%s.arrive_distance" % [BEHAVIOURS_PATH, behaviour])
+	var behaviour := GuardTuningPaths.behaviour(_context.config, archetype)
+	if behaviour.is_empty():
+		return  # Нет архетипа: об ошибке скажет создание мозга в bind_context.
+	_arrive_distance = behaviour[ARRIVE_DISTANCE_KEY]
 
 
 ## Направление шага по навигационной сетке к цели мозга (без вертикали) или ноль.

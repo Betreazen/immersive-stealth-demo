@@ -106,19 +106,22 @@ func bind_context(ctx: GameContext, p_input_source: Callable = Callable()) -> vo
 
 func _apply_tuning() -> void:
 	var config := context.config
-	_body_radius = config.get(BODY_RADIUS_PATH)
-	_stand_height = config.get(STAND_HEIGHT_PATH)
-	_crouch_height = config.get(CROUCH_HEIGHT_PATH)
-	_stand_eye_height = config.get(STAND_EYE_HEIGHT_PATH)
-	_crouch_eye_height = config.get(CROUCH_EYE_HEIGHT_PATH)
-	_lean_distance = config.get(LEAN_DISTANCE_PATH)
+	_body_radius = config.value(BODY_RADIUS_PATH)
+	_stand_height = config.value(STAND_HEIGHT_PATH)
+	_crouch_height = config.value(CROUCH_HEIGHT_PATH)
+	_stand_eye_height = config.value(STAND_EYE_HEIGHT_PATH)
+	_crouch_eye_height = config.value(CROUCH_EYE_HEIGHT_PATH)
+	_lean_distance = config.value(LEAN_DISTANCE_PATH)
+	for state: PlayerState in [ground_state, hang_state, traverse_state, locked_state]:
+		state.apply_tuning(config)
 	camera.configure(config, self, view_feel)
 	blink.configure(config)
 	_shape.radius = _body_radius
 	# Одна правда о том, что такое пол, — для движка и для ядра. Прилипание к полу держит тело на
 	# ступенях при спуске.
-	floor_max_angle = acos(float(config.get(FLOOR_MIN_NORMAL_Y_PATH)))
-	floor_snap_length = config.get(SNAP_DOWN_PATH)
+	var floor_min_normal_y: float = config.value(FLOOR_MIN_NORMAL_Y_PATH)
+	floor_max_angle = acos(floor_min_normal_y)
+	floor_snap_length = config.value(SNAP_DOWN_PATH)
 	floor_constant_speed = true
 	apply_stance(_crouched, true)
 
@@ -288,8 +291,9 @@ func start_mantle_from_hang(ledge: LedgeView) -> void:
 
 
 func start_blink(plan: BlinkPlanView) -> void:
-	var travel_time: float = context.config.get(BLINK_TRAVEL_TIME_PATH)
-	camera.kick_fov(context.config.get(BLINK_FOV_KICK_PATH), travel_time)
+	var travel_time: float = context.config.value(BLINK_TRAVEL_TIME_PATH)
+	var fov_kick: float = context.config.value(BLINK_FOV_KICK_PATH)
+	camera.kick_fov(fov_kick, travel_time)
 	var from := global_position
 	var to := plan.feet
 	var traversal := context.traversal
@@ -302,7 +306,7 @@ func start_blink(plan: BlinkPlanView) -> void:
 func start_takedown(guard: Guard, pose: Vector3, face: Vector3) -> void:
 	guard.receive_takedown()
 	context.stealth.emit_event(&"takedown", guard.global_position)
-	var snap_time: float = context.config.get(TAKEDOWN_SNAP_TIME_PATH)
+	var snap_time: float = context.config.value(TAKEDOWN_SNAP_TIME_PATH)
 	turn_towards(face, snap_time)
 	var from := global_position
 	var path := func(progress: float) -> Vector3:
@@ -338,7 +342,8 @@ func _finish_mantle(start: Vector3, top: Vector3, entry_speed: float, kind: int)
 
 func _lock_for_takedown() -> void:
 	velocity = Vector3.ZERO
-	locked_state.setup(context.config.get(TAKEDOWN_DURATION_PATH), ground_state)
+	var duration: float = context.config.value(TAKEDOWN_DURATION_PATH)
+	locked_state.setup(duration, ground_state)
 	change_state(locked_state)
 
 

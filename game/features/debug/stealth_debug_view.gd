@@ -3,10 +3,6 @@ extends MeshInstance3D
 ## Отладочная отрисовка стелса: конусы зрения охранников (цвет — состояние) и кольца шумов.
 ## Включается действием toggle_debug. В релизной сборке не нужна, но и не мешает: по умолчанию скрыта.
 
-## Пути настроек (ADR-0006; проверяет test_config_paths.gd): архетип → профиль восприятия → зрение.
-const ARCHETYPES_PATH := "guards.archetypes"
-const PERCEPTION_PROFILES_PATH := "perception.profiles"
-
 @export var calm_color: Color = Color.WHITE
 @export var suspicious_color: Color = Color.WHITE
 @export var alerted_color: Color = Color.WHITE
@@ -22,6 +18,8 @@ const PERCEPTION_PROFILES_PATH := "perception.profiles"
 var _context: GameContext
 var _mesh: ImmediateMesh = ImmediateMesh.new()
 var _noises: Array[Dictionary] = []
+## Зрение по архетипу: берётся из настроек при показе и после reload, а не каждый кадр.
+var _vision_by_archetype: Dictionary[StringName, Dictionary] = {}
 
 
 func _ready() -> void:
@@ -33,10 +31,22 @@ func _ready() -> void:
 func bind(ctx: GameContext) -> void:
 	_context = ctx
 	ctx.stealth.noise_emitted.connect(_on_noise_emitted)
+	ctx.config.reloaded.connect(_cache_vision)
 
 
 func toggle() -> void:
 	visible = not visible
+	if visible:
+		_cache_vision()
+
+
+func _cache_vision() -> void:
+	_vision_by_archetype.clear()
+	if _context == null:
+		return
+	for guard in _context.guards:
+		if not _vision_by_archetype.has(guard.archetype):
+			_vision_by_archetype[guard.archetype] = GuardTuningPaths.vision(_context.config, guard.archetype)
 
 
 func _process(delta: float) -> void:
@@ -66,18 +76,21 @@ func _age_noises(delta: float) -> void:
 
 
 func _draw_vision(guard: Guard) -> void:
-	var config := _context.config
-	if not config.has_archetype(guard.archetype):
+	var vision: Dictionary = _vision_by_archetype.get(guard.archetype, {})
+	if vision.is_empty():
 		return
-	var profile: String = config.get("%s.%s.perception" % [ARCHETYPES_PATH, guard.archetype])
-	var vision := config.section("%s.%s.vision" % [PERCEPTION_PROFILES_PATH, profile])
+	var near_range: float = vision["near_range"]
+	var near_half_angle: float = vision["near_half_angle_deg"]
+	var far_range: float = vision["far_range"]
+	var far_half_angle: float = vision["far_half_angle_deg"]
+	var peripheral_range: float = vision["peripheral_range"]
 	var eye := guard.sensor.global_position
 	var forward := -guard.sensor.global_basis.z
 	var color := _color_for(guard.sensor.state())
 	var secondary := Color(color, color.a * secondary_alpha)
-	_draw_cone(eye, forward, vision["near_range"], vision["near_half_angle_deg"], color)
-	_draw_cone(eye, forward, vision["far_range"], vision["far_half_angle_deg"], secondary)
-	_draw_circle(eye, vision["peripheral_range"], secondary)
+	_draw_cone(eye, forward, near_range, near_half_angle, color)
+	_draw_cone(eye, forward, far_range, far_half_angle, secondary)
+	_draw_circle(eye, peripheral_range, secondary)
 
 
 func _draw_cone(origin: Vector3, forward: Vector3, reach: float, half_angle_deg: float, color: Color) -> void:

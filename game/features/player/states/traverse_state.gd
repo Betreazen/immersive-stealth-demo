@@ -15,6 +15,11 @@ var _duration: float = 0.0
 var _elapsed: float = 0.0
 var _on_finished: Callable
 var _feel_event: int = ViewFeel.EVENT_NONE
+var _exposure: float = 0.0
+
+
+func apply_tuning(config: GameConfig) -> void:
+	_exposure = config.value(EXPOSURE_PATH)
 
 
 ## `path` — функция прогресса, `duration` — длительность, `on_finished` — что сделать по прибытии,
@@ -27,7 +32,7 @@ func setup(path: Callable, duration: float, on_finished: Callable, feel_event: i
 
 
 func exposure() -> float:
-	return player.context.config.get(EXPOSURE_PATH)
+	return _exposure
 
 
 func enter() -> void:

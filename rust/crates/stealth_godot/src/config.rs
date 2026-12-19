@@ -1,7 +1,7 @@
 //! `GameConfig` — настройки игры для Godot: загрузка, перечитывание и доступ по пути.
 //!
 //! Единственный источник чисел — TOML-файлы в каталоге настроек. GDScript читает значения по пути
-//! (`get("player.locomotion.walk_speed")`, `section("player.camera")`), пути объявлены константами
+//! (`value("player.locomotion.walk_speed")`, `section("player.camera")`), пути объявлены константами
 //! `*_PATH` вверху скриптов, тест `test_config_paths.gd` проверяет, что все они есть (ADR-0006).
 //! Rust-классы читают типы ядра напрямую через [`GameConfig::tuning`]. После `reload()` все
 //! читатели видят новые значения.
@@ -74,7 +74,7 @@ impl GameConfig {
     /// Значение по пути через точку: `"player.locomotion.walk_speed"` → `float`, раздел →
     /// `Dictionary`, список → `Array`. Неизвестный путь — ошибка в лог и `null`.
     #[func]
-    fn get(&self, path: GString) -> Variant {
+    fn value(&self, path: GString) -> Variant {
         match self.value_at(&path) {
             Some(value) => to_variant(value),
             None => {
@@ -131,9 +131,7 @@ fn read_tuning(directory: &GString) -> Result<(GameTuning, toml::Value), ConfigE
         }
         Ok(text.to_string())
     })?;
-    // Типы ядра всегда переводятся в TOML: поля — числа, строки, списки и таблицы со строковыми
-    // ключами. Ошибка здесь — ошибка в коде ядра, а не в данных.
-    let tree = toml::Value::try_from(&tuning).expect("настройки ядра переводятся в TOML");
+    let tree = tuning.to_tree()?;
     Ok((tuning, tree))
 }
 
