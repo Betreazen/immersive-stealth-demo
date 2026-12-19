@@ -603,7 +603,16 @@ def lintel_brick_arch(mb, P, row):
 
 def sill_stone(mb, P, row):
     """Каменный подоконник: верх на линии низа проёма, скат наружу; начало — левый нижний угол проёма."""
-    k, S = Kit(P), P["surrounds"]["sill_stone"]
+    return _sill(mb, P, row, P["surrounds"]["sill_stone"])
+
+
+def sill_flat(mb, P, row):
+    """Плоский подоконник для граней линии взгляда (вынос ≤ 0,05)."""
+    return _sill(mb, P, row, P["surrounds"]["sill_flat"])
+
+
+def _sill(mb, P, row, S):
+    k = Kit(P)
     w = row["w"]
     prof = [(0.0, -S["h"]), (S["proj"], -S["h"]), (S["proj"], -S["slope"]), (0.0, 0.0)]
     with k.part(mb, STONE, "x", bevel=k.small) as p:
@@ -645,6 +654,6 @@ BUILDERS = {
     "louvre": louvre, "door_panel": door_panel, "door_double": door_double, "door_plank": door_plank,
     "door_balcony": door_balcony, "cart_door": cart_door, "gate_open": gate_open, "loading": loading,
     "crawl_grate": crawl_grate, "hatch_frame": hatch_frame, "arcade_arch": arcade_arch,
-    "lintel_stone": lintel_stone, "lintel_brick_arch": lintel_brick_arch, "sill_stone": sill_stone,
+    "lintel_stone": lintel_stone, "lintel_brick_arch": lintel_brick_arch, "sill_stone": sill_stone, "sill_flat": sill_flat,
     "surround_stone": surround_stone, "hood_mould": hood_mould, "keystone": keystone,
 }

@@ -13,6 +13,12 @@ func _init(p_player: Player) -> void:
 	player = p_player
 
 
+## Берёт числа из настроек: при привязке игрока и после каждого reload (их зовёт Player).
+## Состояния читают настройки здесь, а не каждый физический кадр.
+func apply_tuning(_config: GameConfig) -> void:
+	pass
+
+
 func enter() -> void:
 	pass
 

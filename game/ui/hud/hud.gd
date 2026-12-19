@@ -12,6 +12,7 @@ extends CanvasLayer
 @onready var _banner: Label = %Banner
 @onready var _banner_hint: Label = %BannerHint
 @onready var _debug_info: Label = %DebugInfo
+@onready var _help: Label = $Root/Help
 
 
 func _ready() -> void:
@@ -20,6 +21,10 @@ func _ready() -> void:
 	_banner_hint.visible = false
 	_blink_cooldown.value = 0.0
 	_debug_info.visible = false
+	# Отладочные клавиши (F6 — перечитать настройки) работают только в отладочной сборке: там и
+	# справка о них.
+	if OS.is_debug_build():
+		_help.text = "%s · %s" % [tr(_help.text), tr(&"HUD_HELP_DEBUG")]
 
 
 func bind(ctx: GameContext, mission: MissionDirector) -> void:

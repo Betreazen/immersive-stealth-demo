@@ -9,10 +9,10 @@
 //! и «угрожающие» звуки).
 
 use glam::Vec3;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Класс угрозы подозрительного шума.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NoiseThreat {
     /// «Что-то»: подозрение не выше `minor_cap`, внимание переключается не чаще `refocus_interval`.

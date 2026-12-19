@@ -42,3 +42,22 @@
      10 Гц корзинами, смерть — перезапуск;
    - трек и боты — в К1 вместе с Т08.
 9. Итоговый ответ этапа: сводка архитектуры, топ рисков, первые 3–5 шагов миграции.
+
+## Для оркестратора (19.12.2026 — его сессия не запущена, сообщение не доставлено)
+
+1. **М9** прервался вместе с прошлой сессией; возобновлён, доделывает правки ревью (value вместо get,
+   ConfigError::Tree без паники, кэш в состояниях, тест путей, F6 только в отладке). В ветке
+   `worktree-agent-a8844ffe0f9e3dc64` уже 926fa7f; слияние с main a58018a — без конфликтов. Хеш — по готовности.
+2. **Чужие правки в worktree М9** (`.claude/worktrees/agent-a8844ffe0f9e3dc64`), 18.12, похоже — направление
+   моделирования: изменённый `docs/coordination/registry.md` (абзацы «Анимация и физика», «Моделирование»,
+   «Освещение», «Материалы», «UV-развёртка», П26–П28…) и ≈ 20 новых `docs/art/*` (animation_physics.md,
+   art_direction.md, cavity_dirt.md, character_*.md, contact_wear.md, controlled_asymmetry.md, detail_maps.md,
+   dirt_grime.md, dust_accumulation.md, edge_decal_pipeline.md, environmental_storytelling.md,
+   hand_painted_textures.md, high_low_poly.md, lighting.md, material_blending.md …). Агент М9 их не трогает и
+   не коммитит. Их нужно перенести в main или в ветку modeling/* до удаления worktree, иначе потеряются.
+3. Следующий шаг после слияния М9 — **М8в** (план в main, da2d608).
+
+**Обновление 19.12, 15:56.** М9 готов к слиянию: ветка `worktree-agent-a8844ffe0f9e3dc64`, коммиты М9 `08c299d`, `3a2c4fd`,
+`3dfa938`, `1a3b2d7`, `435813f` и правки ревью `926fa7f`, `8cc5676`, `a6425ef`. Полный check.sh зелёный (cargo 229, скрипты
+48/48, run_tests 25, гавань 63, GUT 31/31). Ревью rust-reviewer — все 8 пунктов закрыты. Чужих файлов в этом worktree
+больше: кроме registry.md и 31 файла `docs/art/*` ещё 59 файлов `docs/coordination/modeling/**` — их тоже нужно забрать.

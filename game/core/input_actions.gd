@@ -16,6 +16,8 @@ const LEAN_RIGHT := &"lean_right"
 const BLINK := &"blink"
 const INTERACT := &"interact"
 const TOGGLE_DEBUG := &"toggle_debug"
-const RELOAD_TUNING := &"reload_tuning"
+## Перечитать настройки из TOML (F6), только в отладочной сборке (ADR-0006, С1). F5/F9 — под быстрое
+## сохранение и загрузку (ADR-0016).
+const DEBUG_RELOAD_TUNING := &"debug_reload_tuning"
 const RESTART_MISSION := &"restart_mission"
 const RELEASE_MOUSE := &"ui_cancel"
