@@ -23,8 +23,6 @@ env:
   GODOT_VERSION: "4.7.2"
   # SHA512-SUMS.txt релиза 4.7.2-stable, строка Godot_v4.7.2-stable_linux.x86_64.zip
   GODOT_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
-  # rust-version воркспейса (rust/Cargo.toml) и godot 0.5.5
-  RUST_TOOLCHAIN: "1.94"
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -54,6 +52,14 @@ jobs:
           git lfs install --local
           git lfs pull
           du -sh .git/lfs
+
+      # Версия Rust одна на ПК, хук и CI — channel из rust-toolchain.toml (нижняя граница
+      # сборки — rust-version в rust/Cargo.toml)
+      - name: Версия Rust из rust-toolchain.toml
+        run: |
+          v=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          test -n "$v" || { echo "нет channel в rust-toolchain.toml"; exit 1; }
+          echo "RUST_TOOLCHAIN=$v" >> "$GITHUB_ENV"
 
       - name: Rust ${{ env.RUST_TOOLCHAIN }}
         uses: dtolnay/rust-toolchain@master

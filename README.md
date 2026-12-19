@@ -9,7 +9,7 @@ Rust-ядре, Godot отвечает за сцены, физику, навиг�
 
 ## Запуск
 
-1. Собрать расширение (Rust 1.94+):
+1. Собрать расширение (версию Rust задаёт `rust-toolchain.toml`, rustup поставит её сам):
 
    ```bash
    tools/build_extension.sh          # debug-сборка → game/bin/
@@ -146,7 +146,7 @@ Godot берётся из переменной `GODOT` (по умолчанию 
 сами собирают расширение и импортируют проект (`tools/ensure_extension.sh`); занятая запущенным
 Godot библиотека — сообщение «закрой редактор или игру и повтори».
 CI на GitHub Actions (`.github/workflows/ci.yml`) прогоняет полный `tools/check.sh` на Linux при
-каждом push в `main`, на pull request и вручную: Rust по `rust-version` (1.94), Godot 4.7.2, кэш
+каждом push в `main`, на pull request и вручную: Rust той же версии, что на ПК (`rust-toolchain.toml`), Godot 4.7.2, кэш
 Cargo и LFS. Результат — во вкладке Actions репозитория, JUnit-отчёт GUT — артефакт `gut-junit`.
 Тесты на GUT 9.7.1 лежат в `game/tests/gut/` (имена `test_*.gd`), JUnit-отчёт —
 `game/reports/gut-junit.xml`. Общие помощники тестов на сцене — `game/tests/support/scene_helpers.gd`.
