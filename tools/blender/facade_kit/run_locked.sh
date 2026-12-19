@@ -5,7 +5,7 @@
 #   tools/blender/facade_kit/run_locked.sh build2 [args]    # v2: вставки и обрамления -> game/assets/kit_facade (cpu)
 #   tools/blender/facade_kit/run_locked.sh test2 [filter]   # v2: тесты в Blender (cpu); filter — подстрока имени теста
 #   tools/blender/facade_kit/run_locked.sh textures2        # v2: текстуры — слой износа, крупная вариация, декали (cpu)
-#   tools/blender/facade_kit/run_locked.sh render2 [out_dir] [shots]  # v2: превью каталога (cpu)
+#   tools/blender/facade_kit/run_locked.sh render2 [out_dir] [shots]  # v2: превью (cpu); shots: catalog_openings,catalog,sample_house
 # Env: BLENDER (default <tools>/blender-5.3/blender.exe), PREVIEW_ENGINE, PREVIEW_SCALE, HEAVY_WHO.
 set -euo pipefail
 

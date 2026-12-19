@@ -111,7 +111,8 @@ def test_material_count():
         mats = [m.name for m in obj.data.materials]
         assert mats == e["materials"], mid
         assert e["glazed"] == (glass in mats), mid
-        assert len(mats) <= (lim["glazed"] if e["glazed"] else lim["plain"]), "%s: %s" % (mid, mats)
+        assert len(mats) <= lim[e["material_rule"]], "%s: %s" % (mid, mats)
+        assert e["material_rule"] in (("glazed", "plain") if e["family"] == "opening" else lim), mid
 
 
 def test_trim_texel_density_in_range():
@@ -130,7 +131,7 @@ def test_surrounds_built_for_every_insert_size():
         for fam in row["surrounds"]:
             if fam == "keystone":
                 sid = fam
-            elif fam == "surround_stone":
+            elif fam in ("surround_stone", "shutter_pair"):
                 sid = "%s_%.1fx%.1f" % (fam, row["w"], row["h"])
             else:
                 sid = "%s_%.1f" % (fam, row["w"])
@@ -149,9 +150,9 @@ def test_projection_metadata_matches_geometry():
     P, _, by_id = _kit()
     tol = P["export"]["projection_tol_m"]
     for mid, (obj, e) in by_id.items():
-        ys = [c.y for c in _verts(obj)]
-        assert math.isclose(e["projection_m"], max(0.0, max(ys)), abs_tol=1e-3), mid
-        proj = [c.z for c in _verts(obj) if c.y > tol]
+        out = [build_kit2.face_offset(c, e.get("corner")) for c in _verts(obj)]
+        assert math.isclose(e["projection_m"], max(0.0, max(out)), abs_tol=1e-3), mid
+        proj = [c.z for c, o in zip(_verts(obj), out) if o > tol]
         if proj:
             assert abs(e["projecting_z_m"][0] - min(proj)) < 1e-3 and abs(e["projecting_z_m"][1] - max(proj)) < 1e-3, mid
         else:
@@ -208,7 +209,8 @@ def test_door_panels_face_the_street():
 
 def test_rules_reject_over_budget_and_extra_materials():
     P, _, _ = _kit()
-    base = {"name": "KF_probe", "budget": "surround", "tris": 1, "glazed": False, "materials": ["KF_Trim"]}
+    base = {"name": "KF_probe", "budget": "surround", "budget_tris": P["budgets"]["surround"], "tris": 1,
+            "material_rule": "plain", "materials": ["KF_Trim"]}
     for bad in ({"tris": P["budgets"]["surround"] + 1}, {"materials": ["KF_Trim", "KF_Brick_Red"]}):
         try:
             build_kit2.check_rules(P, dict(base, **bad))

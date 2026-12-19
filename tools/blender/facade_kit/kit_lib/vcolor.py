@@ -1,12 +1,22 @@
 """Вершинный цвет износа деталей фасада (план §1.3, ADR-0022 п. 3).
 
 R — грязь, G — потёки, B — сырость, A — запас (0). Правила — kit2_params.json -> vcolor.rules.
-Координаты правил — в кадре модуля: frame = {"bottom", "top", "x0", "x1"} (линии проёма; None — нет линии).
+Координаты правил — в кадре модуля: frame — линии LINES (bottom, top, x0, x1 — проём; ground — земля;
+rust — линия ржавых потёков). Линии, которых нет у модуля, — None (full_frame).
 """
 import math
 
 CHANNELS = {"R": 0, "G": 1, "B": 2}
+LINES = ("bottom", "top", "x0", "x1", "ground", "rust")
 _EPS = 1e-6
+
+
+def full_frame(lines: dict) -> dict:
+    """Кадр со всеми линиями LINES: заданные — из lines, остальные None. Чужое имя линии — ошибка."""
+    unknown = set(lines) - set(LINES)
+    if unknown:
+        raise KeyError("vcolor: неизвестные линии %s (есть: %s)" % (sorted(unknown), ", ".join(LINES)))
+    return {name: lines.get(name) for name in LINES}
 
 
 def _clamp01(v: float) -> float:
@@ -25,6 +35,16 @@ def _below(co, rule: dict, frame: dict) -> float:
     return rule["value"] * _clamp01(1.0 - max(d, 0.0) / rule["fade_m"])
 
 
+def _above(co, rule: dict, frame: dict) -> float:
+    ref = frame[rule["ref"]]
+    if ref is None:
+        return 0.0
+    d = co.z - ref
+    if d < -_EPS:
+        return 0.0
+    return rule["value"] * _clamp01(1.0 - max(d, 0.0) / rule["fade_m"])
+
+
 def _corner(co, rule: dict, frame: dict) -> float:
     if frame["bottom"] is None or frame["x0"] is None or co.y >= -_EPS:
         return 0.0
@@ -32,7 +52,7 @@ def _corner(co, rule: dict, frame: dict) -> float:
     return rule["value"] * _clamp01(1.0 - d / rule["radius_m"])
 
 
-KINDS = {"below": _below, "corner": _corner}
+KINDS = {"below": _below, "above": _above, "corner": _corner}
 
 
 def vertex_rgba(co, rules: list, frame: dict) -> list:
