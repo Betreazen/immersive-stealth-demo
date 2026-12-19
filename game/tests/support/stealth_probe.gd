@@ -128,12 +128,12 @@ func position_of(guard: Guard) -> Vector3:
 
 
 func vision() -> VisionCones:
-	var view := main.context.config.vision_of(GUARD_ARCHETYPE)
+	var view := GuardTuningPaths.vision(main.context.config, GUARD_ARCHETYPE)
 	var cones := VisionCones.new()
-	cones.near_range = view.near_range
-	cones.near_half_angle_deg = view.near_half_angle_deg
-	cones.far_range = view.far_range
-	cones.far_half_angle_deg = view.far_half_angle_deg
+	cones.near_range = view["near_range"]
+	cones.near_half_angle_deg = view["near_half_angle_deg"]
+	cones.far_range = view["far_range"]
+	cones.far_half_angle_deg = view["far_half_angle_deg"]
 	return cones
 
 

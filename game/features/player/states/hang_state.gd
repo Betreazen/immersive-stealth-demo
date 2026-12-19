@@ -2,7 +2,18 @@ class_name PlayerHangState
 extends PlayerState
 ## Вис на краю уступа. Вперёд или прыжок — подтянуться, присед — отпустить.
 
+## Пути настроек (ADR-0006; проверяет test_config_paths.gd).
+const SNAP_TURN_TIME_PATH := "player.camera.snap_turn_time"
+const EXPOSURE_PATH := "player.exposure.hanging"
+
 var _ledge: LedgeView
+var _snap_turn_time: float = 0.0
+var _exposure: float = 0.0
+
+
+func apply_tuning(config: GameConfig) -> void:
+	_snap_turn_time = config.value(SNAP_TURN_TIME_PATH)
+	_exposure = config.value(EXPOSURE_PATH)
 
 
 func setup(ledge: LedgeView) -> void:
@@ -11,7 +22,7 @@ func setup(ledge: LedgeView) -> void:
 
 func enter() -> void:
 	player.velocity = Vector3.ZERO
-	player.turn_towards(-_ledge.wall_normal, player.camera_tuning.snap_turn_time)
+	player.turn_towards(-_ledge.wall_normal, _snap_turn_time)
 	player.camera.reset_lean()
 	player.motor.reset_motion(false)
 	player.report_feel_event(ViewFeel.EVENT_HANG_CATCH)
@@ -31,7 +42,7 @@ func allows_blink() -> bool:
 
 
 func exposure() -> float:
-	return player.exposure_tuning.hanging
+	return _exposure
 
 
 func prompt_key() -> StringName:

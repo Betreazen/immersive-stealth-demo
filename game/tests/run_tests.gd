@@ -5,6 +5,28 @@ extends SceneTree
 ## Код возврата 0 — все тесты прошли, 1 — есть падения.
 
 const MAIN_SCENE := "res://main.tscn"
+## Настройки, которые читают тесты (ADR-0006: пути — константами, их проверяет test_config_paths.gd).
+const FOV_PATH := "player.camera.fov_deg"
+const BODY_RADIUS_PATH := "player.body.radius"
+const CROUCH_HEIGHT_PATH := "player.body.crouch_height"
+const STAND_EYE_HEIGHT_PATH := "player.body.stand_eye_height"
+const SLOW_WALK_SPEED_PATH := "player.locomotion.slow_walk_speed"
+const WALK_SPEED_PATH := "player.locomotion.walk_speed"
+const RUN_SPEED_PATH := "player.locomotion.run_speed"
+const JUMP_VELOCITY_PATH := "player.locomotion.jump_velocity"
+const GRAVITY_PATH := "player.locomotion.gravity"
+const FALL_DAMAGE_MIN_HEIGHT_PATH := "player.fall_damage.min_height"
+const FALL_DAMAGE_LETHAL_HEIGHT_PATH := "player.fall_damage.lethal_height"
+const BLINK_MAX_RISE_PATH := "abilities.blink.max_rise"
+const BLINK_COOLDOWN_PATH := "abilities.blink.cooldown"
+const MANTLE_CLEARANCE_PATH := "abilities.mantle.clearance"
+const MANTLE_OPENING_WIDTH_MARGIN_PATH := "abilities.mantle.opening_width_margin"
+const GRAB_FALL_SPEED_HIGH_PATH := "abilities.mantle.grab_fall_speed_high"
+const GRAB_FALL_SPEED_MAX_PATH := "abilities.mantle.grab_fall_speed_max"
+const TAKEDOWN_ENGAGE_DISTANCE_PATH := "abilities.takedown.engage_distance"
+const TAKEDOWN_POSE_DISTANCE_PATH := "abilities.takedown.pose_distance"
+const TAKEDOWN_SNAP_TIME_PATH := "abilities.takedown.snap_time"
+const TAKEDOWN_DURATION_PATH := "abilities.takedown.duration"
 const SETTLE_FRAMES := 5
 ## Пустое место за пределами квартала: тестовые лестницы и бордюры строятся здесь.
 const TEST_RIG_ORIGIN := Vector3(200.0, 0.0, 0.0)
@@ -103,7 +125,7 @@ func test_config_loads() -> bool:
 	var config := GameConfig.load_from("res://data/tuning")
 	_check(config != null, "настройки загружаются")
 	if config != null:
-		_check(config.camera().fov_deg > 0.0, "камера получила поле зрения из настроек")
+		_check(float(config.value(FOV_PATH)) > 0.0, "камера получила поле зрения из настроек")
 		_check(config.has_archetype(&"guard"), "есть архетип guard")
 	return true
 
@@ -161,7 +183,7 @@ func test_noise_makes_guard_suspicious() -> bool:
 ## вис на краю (раньше — «встать»); с высоты 1,2 м (ящик) та же крыша в пределе — встаёт.
 func test_blink_lands_on_low_roof() -> bool:
 	var main := await _boot()
-	var max_rise := main.context.config.blink().max_rise
+	var max_rise := _tuning(main, BLINK_MAX_RISE_PATH)
 	var from_ground := _plan_blink(main, Vector3(-2.0, 0.0, 18.0), Vector3(-9.0, 5.3, 18.0))
 	_check(from_ground != null, "с земли к крыше 6 м телепорт возможен")
 	if from_ground != null:
@@ -283,7 +305,7 @@ func test_blink_into_sky_does_not_launch() -> bool:
 	var main := await _boot()
 	var spawn := main.level.player_spawn.global_position
 	var player := main.context.player
-	var eye := spawn + Vector3(0.0, main.context.config.body().stand_eye_height, 0.0)
+	var eye := spawn + Vector3(0.0, _tuning(main, STAND_EYE_HEIGHT_PATH), 0.0)
 	for aim: Vector3 in [Vector3.UP, Vector3(0.0, 0.7, -0.7).normalized()]:
 		var plan := main.context.traversal.plan_blink(player, spawn, eye, aim, player.exclusions())
 		var ok := plan == null or plan.feet.y <= spawn.y + 1.0 + 1e-3
@@ -295,10 +317,10 @@ func test_takedown_is_forgiving_with_buffered_press() -> bool:
 	var main := await _boot()
 	var player := main.context.player
 	var guard := _guard(main, "GateGuardOutside")
-	var tuning := _takedown_tuning(main)
+	var pose_distance := _tuning(main, TAKEDOWN_POSE_DISTANCE_PATH)
 	var guard_radius := ((guard.get_node("%Collision") as CollisionShape3D).shape as CapsuleShape3D).radius
 	_check(
-		guard_radius + main.context.config.body().radius <= tuning.pose_distance,
+		guard_radius + _tuning(main, BODY_RADIUS_PATH) <= pose_distance,
 		"в позе убийства капсулы не пересекаются"
 	)
 	# Нажатие за 0,1 с до входа в зону: игрок ещё дальше engage_distance.
@@ -312,17 +334,17 @@ func test_takedown_is_forgiving_with_buffered_press() -> bool:
 		calls[0] += 1
 	)
 	while frame[0] <= entry_frame and not guard.is_incapacitated():
-		var distance := tuning.engage_distance + 0.2 if frame[0] < entry_frame else 2.2
+		var distance := _tuning(main, TAKEDOWN_ENGAGE_DISTANCE_PATH) + 0.2 if frame[0] < entry_frame else 2.2
 		_stand_behind(main, guard, distance)
 		await physics_frame
 		frame[0] += 1
 	_check(guard.is_incapacitated(), "буферизованное нажатие срабатывает при входе в зону")
 	_check(frame[0] == entry_frame + 1, "не раньше входа в зону (кадр %d)" % frame[0])
 	_drive(main, Callable())
-	await _frames(ceili(tuning.snap_time * 60.0) + 2)
+	await _frames(ceili(_tuning(main, TAKEDOWN_SNAP_TIME_PATH) * 60.0) + 2)
 	var flat := guard.global_position - player.global_position
 	flat.y = 0.0
-	_check(absf(flat.length() - tuning.pose_distance) < 0.1, "игрок подтянут в позу: %.2f м" % flat.length())
+	_check(absf(flat.length() - pose_distance) < 0.1, "игрок подтянут в позу: %.2f м" % flat.length())
 	return true
 
 
@@ -417,12 +439,11 @@ func test_slide_outruns_sneak_and_stays_under_low_ceiling() -> bool:
 func test_speed_modes_and_time_to_speed() -> bool:
 	var main := await _boot()
 	var player := main.context.player
-	var l := main.context.config.locomotion()
 	_build_move_rig(main)
 	var modes := [
-		[false, true, l.slow_walk_speed, "медленный шаг"],
-		[false, false, l.walk_speed, "ход"],
-		[true, false, l.run_speed, "бег"],
+		[false, true, _tuning(main, SLOW_WALK_SPEED_PATH), "медленный шаг"],
+		[false, false, _tuning(main, WALK_SPEED_PATH), "ход"],
+		[true, false, _tuning(main, RUN_SPEED_PATH), "бег"],
 	]
 	for mode: Array in modes:
 		await _settle_at(main, MOVE_RIG_ORIGIN)
@@ -451,7 +472,7 @@ func test_speed_modes_and_time_to_speed() -> bool:
 func test_direction_penalty_slows_strafe_and_backpedal() -> bool:
 	var main := await _boot()
 	var player := main.context.player
-	var walk := main.context.config.locomotion().walk_speed
+	var walk := _tuning(main, WALK_SPEED_PATH)
 	_build_move_rig(main)
 	for case: Array in [[Vector2(1.0, 0.0), 0.7, "вбок"], [Vector2(0.0, 1.0), 0.8, "назад"]]:
 		await _settle_at(main, MOVE_RIG_ORIGIN)
@@ -469,7 +490,6 @@ func test_direction_penalty_slows_strafe_and_backpedal() -> bool:
 func test_jump_reaches_two_meters_and_lands_silently() -> bool:
 	var main := await _boot()
 	var player := main.context.player
-	var l := main.context.config.locomotion()
 	_build_move_rig(main)
 	await _settle_at(main, MOVE_RIG_ORIGIN)
 	var start_y := player.global_position.y
@@ -489,7 +509,8 @@ func test_jump_reaches_two_meters_and_lands_silently() -> bool:
 		if left_floor and player.is_on_floor():
 			break
 	_drive(main, Callable())
-	var expected := l.jump_velocity * l.jump_velocity / (2.0 * l.gravity)
+	var jump_velocity := _tuning(main, JUMP_VELOCITY_PATH)
+	var expected := jump_velocity * jump_velocity / (2.0 * _tuning(main, GRAVITY_PATH))
 	_check(absf(expected - 2.0) < 0.1, "вершина прыжка по настройкам ≈ 2 м: %.2f" % expected)
 	_check(absf(apex - start_y - expected) < APEX_TOLERANCE, "прыжок на %.2f м вместо %.2f" % [apex - start_y, expected])
 	_check(left_floor and player.is_on_floor(), "приземлился")
@@ -502,7 +523,6 @@ func test_mantle_type_by_height_and_low_opening_ends_crouched() -> bool:
 	var main := await _boot()
 	var player := main.context.player
 	var traversal := main.context.traversal
-	var m := main.context.config.mantle()
 	_build_move_rig(main)
 	var cases := [[0.9, TraversalSolver.MANTLE_LOW], [1.4, TraversalSolver.MANTLE_MID], [1.9, TraversalSolver.MANTLE_HIGH]]
 	for i in cases.size():
@@ -517,9 +537,8 @@ func test_mantle_type_by_height_and_low_opening_ends_crouched() -> bool:
 			_check(not ledge.crouch_only, "край %.1f м: встаёт во весь рост" % height)
 
 	# Низкий проём в толстой стене: чуть больше наименьшего, который выводится из тела.
-	var body := main.context.config.body()
-	var opening_h := body.crouch_height + m.clearance + 0.04
-	var opening_w := 2.0 * body.radius + m.opening_width_margin + 0.04
+	var opening_h := _tuning(main, CROUCH_HEIGHT_PATH) + _tuning(main, MANTLE_CLEARANCE_PATH) + 0.04
+	var opening_w := 2.0 * _tuning(main, BODY_RADIUS_PATH) + _tuning(main, MANTLE_OPENING_WIDTH_MARGIN_PATH) + 0.04
 	var sill := 0.9
 	var feet := MOVE_RIG_ORIGIN + Vector3(8.0, 0.0, 12.0)
 	_build_low_opening(main, feet, sill, opening_h, opening_w)
@@ -546,7 +565,8 @@ func test_in_fall_grab_depends_on_fall_speed() -> bool:
 	var main := await _boot()
 	var player := main.context.player
 	var traversal := main.context.traversal
-	var m := main.context.config.mantle()
+	var grab_high := _tuning(main, GRAB_FALL_SPEED_HIGH_PATH)
+	var grab_max := _tuning(main, GRAB_FALL_SPEED_MAX_PATH)
 	_build_move_rig(main)
 	var low_feet := MOVE_RIG_ORIGIN + Vector3(-12.0, 0.0, -10.0)
 	var high_feet := MOVE_RIG_ORIGIN + Vector3(-6.0, 0.0, -10.0)
@@ -554,9 +574,9 @@ func test_in_fall_grab_depends_on_fall_speed() -> bool:
 	_add_block(main, high_feet + Vector3(0.0, 0.0, -1.6), Vector3(2.0, 1.9, 2.0))
 	await _frames(2)
 	var skip := player.exclusions()
-	var slow := m.grab_fall_speed_high - 2.0
-	var fast := (m.grab_fall_speed_high + m.grab_fall_speed_max) * 0.5
-	var too_fast := m.grab_fall_speed_max + 2.0
+	var slow := grab_high - 2.0
+	var fast := (grab_high + grab_max) * 0.5
+	var too_fast := grab_max + 2.0
 	_check(traversal.find_mantle(player, low_feet, Vector3.FORWARD, slow, skip) != null, "медленно — низкий край ловится")
 	_check(traversal.find_mantle(player, low_feet, Vector3.FORWARD, fast, skip) == null, "быстро — низкий не ловится")
 	_check(traversal.find_mantle(player, high_feet, Vector3.FORWARD, fast, skip) != null, "быстро — высокий ловится")
@@ -568,7 +588,7 @@ func test_in_fall_grab_depends_on_fall_speed() -> bool:
 func test_blink_cooldown_is_one_second() -> bool:
 	var main := await _boot()
 	var player := main.context.player
-	var cooldown := main.context.config.blink().cooldown
+	var cooldown := _tuning(main, BLINK_COOLDOWN_PATH)
 	_check(absf(cooldown - 1.0) < 1e-6, "перезарядка 1 с: %.2f" % cooldown)
 	_build_move_rig(main)
 	await _settle_at(main, MOVE_RIG_ORIGIN + Vector3(0.0, 0.0, 15.0))
@@ -598,8 +618,10 @@ func test_blink_cooldown_is_one_second() -> bool:
 
 ## Урон от падения (Р53): 5 м — ничего, 10 м — ранен, 20 м — смерть и провал миссии.
 func test_fall_damage_thresholds() -> bool:
-	var f := GameConfig.load_from("res://data/tuning").fall_damage()
-	_check(absf(f.min_height - 8.0) < 1e-6 and absf(f.lethal_height - 17.0) < 1e-6, "пороги 8 / 17 м")
+	var config := GameConfig.load_from("res://data/tuning")
+	var min_height: float = config.value(FALL_DAMAGE_MIN_HEIGHT_PATH)
+	var lethal_height: float = config.value(FALL_DAMAGE_LETHAL_HEIGHT_PATH)
+	_check(absf(min_height - 8.0) < 1e-6 and absf(lethal_height - 17.0) < 1e-6, "пороги 8 / 17 м")
 	for case: Array in [[5.0, 0, false], [10.0, 1, false], [20.0, 0, true]]:
 		var main := await _boot()
 		var player := main.context.player
@@ -682,7 +704,7 @@ func test_full_mission_by_takedown_and_extraction() -> bool:
 	await _frames(SETTLE_FRAMES)
 	_check(target.is_incapacitated(), "цель устранена по нажатию")
 	_drive(main, Callable())
-	var lock_frames := ceili((_takedown_tuning(main).snap_time + _takedown_tuning(main).duration) * 60.0) + 2
+	var lock_frames := ceili((_tuning(main, TAKEDOWN_SNAP_TIME_PATH) + _tuning(main, TAKEDOWN_DURATION_PATH)) * 60.0) + 2
 	await _frames(lock_frames)
 	_check(mission.current_objective().kind == ObjectiveDefinition.Kind.REACH_EXTRACTION, "следующая задача — эвакуация")
 
@@ -821,8 +843,9 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
-func _takedown_tuning(main: Main) -> TakedownTuningView:
-	return main.context.config.takedown()
+## Число из настроек по пути (`*_PATH` вверху файла).
+func _tuning(main: Main, path: String) -> float:
+	return main.context.config.value(path)
 
 
 ## Строит у точки `origin` пол, лестницу из `count` ступеней (подъём `rise`, глубина `depth`) вдоль −Z
@@ -842,7 +865,7 @@ func _add_block(main: Main, bottom_center: Vector3, size: Vector3) -> void:
 	block.global_position = bottom_center
 func _plan_blink(main: Main, feet: Vector3, aim_at: Vector3) -> BlinkPlanView:
 	var player := main.context.player
-	var eye := feet + Vector3(0.0, main.context.config.body().stand_eye_height, 0.0)
+	var eye := feet + Vector3(0.0, _tuning(main, STAND_EYE_HEIGHT_PATH), 0.0)
 	return main.context.traversal.plan_blink(player, feet, eye, (aim_at - eye).normalized(), player.exclusions())
 
 

@@ -15,6 +15,20 @@ signal fall_hurt(severity: float)
 ## последнему сохранению, когда появятся сохранения.
 signal fell_to_death
 
+## Пути настроек, которые читает игрок (ADR-0006; проверяет test_config_paths.gd).
+const BODY_RADIUS_PATH := "player.body.radius"
+const STAND_HEIGHT_PATH := "player.body.stand_height"
+const CROUCH_HEIGHT_PATH := "player.body.crouch_height"
+const STAND_EYE_HEIGHT_PATH := "player.body.stand_eye_height"
+const CROUCH_EYE_HEIGHT_PATH := "player.body.crouch_eye_height"
+const LEAN_DISTANCE_PATH := "player.camera.lean_distance"
+const SNAP_DOWN_PATH := "player.steps.snap_down"
+const FLOOR_MIN_NORMAL_Y_PATH := "abilities.ledge.floor_min_normal_y"
+const BLINK_FOV_KICK_PATH := "abilities.blink.fov_kick_deg"
+const BLINK_TRAVEL_TIME_PATH := "abilities.blink.travel_time"
+const TAKEDOWN_SNAP_TIME_PATH := "abilities.takedown.snap_time"
+const TAKEDOWN_DURATION_PATH := "abilities.takedown.duration"
+
 @onready var camera: FirstPersonCamera = %Head
 @onready var stealth_target: StealthTarget = %Target
 @onready var blink: BlinkAbility = %Blink
@@ -33,20 +47,19 @@ var hang_state: PlayerHangState
 var traverse_state: PlayerTraverseState
 var locked_state: PlayerLockedState
 
-## Разделы настроек, закэшированные до следующего reload.
-var camera_tuning: CameraTuningView
-var exposure_tuning: ExposureTuningView
-var blink_tuning: BlinkTuningView
-var locomotion_tuning: LocomotionTuningView
-var takedown_tuning: TakedownTuningView
-
 ## Источник ввода: по умолчанию живой ввод, в тестах и повторах — подменённый.
 var input_source: Callable = PlayerInput.sample
 
 var _state: PlayerState
 ## Тело — цилиндр: плоское дно стоит на кромке ступени как на полу (капсула скатывается с кромок).
 var _shape: CylinderShape3D
-var _body: BodyTuningView
+## Размеры тела и выглядывание из настроек, закэшированные до следующего reload.
+var _body_radius: float = 0.0
+var _stand_height: float = 0.0
+var _crouch_height: float = 0.0
+var _stand_eye_height: float = 0.0
+var _crouch_eye_height: float = 0.0
+var _lean_distance: float = 0.0
 var _crouched: bool = false
 var _controls_enabled: bool = true
 var _prompt: StringName = &""
@@ -92,19 +105,23 @@ func bind_context(ctx: GameContext, p_input_source: Callable = Callable()) -> vo
 
 
 func _apply_tuning() -> void:
-	_body = context.config.body()
-	camera_tuning = context.config.camera()
-	exposure_tuning = context.config.exposure()
-	blink_tuning = context.config.blink()
-	locomotion_tuning = context.config.locomotion()
-	takedown_tuning = context.config.takedown()
-	camera.configure(camera_tuning, self, view_feel)
-	blink.configure(blink_tuning)
-	_shape.radius = _body.radius
+	var config := context.config
+	_body_radius = config.value(BODY_RADIUS_PATH)
+	_stand_height = config.value(STAND_HEIGHT_PATH)
+	_crouch_height = config.value(CROUCH_HEIGHT_PATH)
+	_stand_eye_height = config.value(STAND_EYE_HEIGHT_PATH)
+	_crouch_eye_height = config.value(CROUCH_EYE_HEIGHT_PATH)
+	_lean_distance = config.value(LEAN_DISTANCE_PATH)
+	for state: PlayerState in [ground_state, hang_state, traverse_state, locked_state]:
+		state.apply_tuning(config)
+	camera.configure(config, self, view_feel)
+	blink.configure(config)
+	_shape.radius = _body_radius
 	# Одна правда о том, что такое пол, — для движка и для ядра. Прилипание к полу держит тело на
 	# ступенях при спуске.
-	floor_max_angle = acos(context.config.ledge().floor_min_normal_y)
-	floor_snap_length = context.config.steps().snap_down
+	var floor_min_normal_y: float = config.value(FLOOR_MIN_NORMAL_Y_PATH)
+	floor_max_angle = acos(floor_min_normal_y)
+	floor_snap_length = config.value(SNAP_DOWN_PATH)
 	floor_constant_speed = true
 	apply_stance(_crouched, true)
 
@@ -217,12 +234,12 @@ func apply_stance(crouched: bool, force: bool = false) -> void:
 	if crouched == _crouched and not force:
 		return
 	_crouched = crouched
-	var height := _body.crouch_height if crouched else _body.stand_height
+	var height := _crouch_height if crouched else _stand_height
 	_shape.height = height
 	_collision.position.y = height * 0.5
-	_sample_head.position.y = _body.crouch_eye_height if crouched else _body.stand_eye_height
+	_sample_head.position.y = _crouch_eye_height if crouched else _stand_eye_height
 	_sample_chest.position.y = height * 0.5
-	_sample_feet.position.y = _body.radius
+	_sample_feet.position.y = _body_radius
 
 
 func emit_noise(radius: float, kind: StringName) -> void:
@@ -274,12 +291,14 @@ func start_mantle_from_hang(ledge: LedgeView) -> void:
 
 
 func start_blink(plan: BlinkPlanView) -> void:
-	camera.kick_fov(blink_tuning.fov_kick_deg, blink_tuning.travel_time)
+	var travel_time: float = context.config.value(BLINK_TRAVEL_TIME_PATH)
+	var fov_kick: float = context.config.value(BLINK_FOV_KICK_PATH)
+	camera.kick_fov(fov_kick, travel_time)
 	var from := global_position
 	var to := plan.feet
 	var traversal := context.traversal
 	var path := func(progress: float) -> Vector3: return traversal.blink_point(from, to, progress)
-	traverse_state.setup(path, blink_tuning.travel_time, _finish_blink.bind(plan))
+	traverse_state.setup(path, travel_time, _finish_blink.bind(plan))
 	change_state(traverse_state)
 
 
@@ -287,7 +306,7 @@ func start_blink(plan: BlinkPlanView) -> void:
 func start_takedown(guard: Guard, pose: Vector3, face: Vector3) -> void:
 	guard.receive_takedown()
 	context.stealth.emit_event(&"takedown", guard.global_position)
-	var snap_time := takedown_tuning.snap_time
+	var snap_time: float = context.config.value(TAKEDOWN_SNAP_TIME_PATH)
 	turn_towards(face, snap_time)
 	var from := global_position
 	var path := func(progress: float) -> Vector3:
@@ -323,7 +342,8 @@ func _finish_mantle(start: Vector3, top: Vector3, entry_speed: float, kind: int)
 
 func _lock_for_takedown() -> void:
 	velocity = Vector3.ZERO
-	locked_state.setup(takedown_tuning.duration, ground_state)
+	var duration: float = context.config.value(TAKEDOWN_DURATION_PATH)
+	locked_state.setup(duration, ground_state)
 	change_state(locked_state)
 
 
@@ -352,7 +372,7 @@ func _update_view(delta: float, input: PlayerInput) -> void:
 func _lean_limits() -> Vector2:
 	var space := get_world_3d().direct_space_state
 	var origin := camera.global_position
-	var reach := camera_tuning.lean_distance + _body.radius
+	var reach := _lean_distance + _body_radius
 	_lean_query.collision_mask = context.traversal.geometry_mask
 	return Vector2(
 		_free_distance(space, origin, -global_basis.x, reach),
@@ -366,7 +386,7 @@ func _free_distance(space: PhysicsDirectSpaceState3D, origin: Vector3, direction
 	var hit := space.intersect_ray(_lean_query)
 	if hit.is_empty():
 		return reach
-	return maxf(0.0, origin.distance_to(hit["position"] as Vector3) - _body.radius)
+	return maxf(0.0, origin.distance_to(hit["position"] as Vector3) - _body_radius)
 
 
 func _update_prompt() -> void:

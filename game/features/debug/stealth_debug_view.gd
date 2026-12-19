@@ -18,6 +18,8 @@ extends MeshInstance3D
 var _context: GameContext
 var _mesh: ImmediateMesh = ImmediateMesh.new()
 var _noises: Array[Dictionary] = []
+## Зрение по архетипу: берётся из настроек при показе и после reload, а не каждый кадр.
+var _vision_by_archetype: Dictionary[StringName, Dictionary] = {}
 
 
 func _ready() -> void:
@@ -29,10 +31,22 @@ func _ready() -> void:
 func bind(ctx: GameContext) -> void:
 	_context = ctx
 	ctx.stealth.noise_emitted.connect(_on_noise_emitted)
+	ctx.config.reloaded.connect(_cache_vision)
 
 
 func toggle() -> void:
 	visible = not visible
+	if visible:
+		_cache_vision()
+
+
+func _cache_vision() -> void:
+	_vision_by_archetype.clear()
+	if _context == null:
+		return
+	for guard in _context.guards:
+		if not _vision_by_archetype.has(guard.archetype):
+			_vision_by_archetype[guard.archetype] = GuardTuningPaths.vision(_context.config, guard.archetype)
 
 
 func _process(delta: float) -> void:
@@ -62,15 +76,21 @@ func _age_noises(delta: float) -> void:
 
 
 func _draw_vision(guard: Guard) -> void:
-	var vision := _context.config.vision_of(guard.archetype)
-	if vision == null:
+	var vision: Dictionary = _vision_by_archetype.get(guard.archetype, {})
+	if vision.is_empty():
 		return
+	var near_range: float = vision["near_range"]
+	var near_half_angle: float = vision["near_half_angle_deg"]
+	var far_range: float = vision["far_range"]
+	var far_half_angle: float = vision["far_half_angle_deg"]
+	var peripheral_range: float = vision["peripheral_range"]
 	var eye := guard.sensor.global_position
 	var forward := -guard.sensor.global_basis.z
 	var color := _color_for(guard.sensor.state())
-	_draw_cone(eye, forward, vision.near_range, vision.near_half_angle_deg, color)
-	_draw_cone(eye, forward, vision.far_range, vision.far_half_angle_deg, Color(color, color.a * secondary_alpha))
-	_draw_circle(eye, vision.peripheral_range, Color(color, color.a * secondary_alpha))
+	var secondary := Color(color, color.a * secondary_alpha)
+	_draw_cone(eye, forward, near_range, near_half_angle, color)
+	_draw_cone(eye, forward, far_range, far_half_angle, secondary)
+	_draw_circle(eye, peripheral_range, secondary)
 
 
 func _draw_cone(origin: Vector3, forward: Vector3, reach: float, half_angle_deg: float, color: Color) -> void:
