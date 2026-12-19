@@ -1,5 +1,5 @@
 //! Земля и уличные лестницы (ADR-0001, «Кто строит землю», `outdoor.toml [[stairs]]`): нижняя
-//! отметка уровня ниже всех полов зон и дна всей воды, опора зоны согласована с толщиной плиты,
+//! отметка уровня ниже всех полов зон и дна всей воды, толщина плиты есть ровно у `slab`,
 //! ступени и пандусы проходимы по правилам игрока. Числа — только из `GameTuning`.
 
 use super::{at, building_file};
@@ -14,13 +14,13 @@ pub(super) fn check(raw: &RawLevel, tuning: &GameTuning, v: &mut Validator) {
         match (z.support, z.slab_thickness) {
             (ZoneSupport::Slab, None) => s.fail("slab_thickness", "у плиты нужна толщина"),
             (ZoneSupport::Slab, Some(t)) => s.positive("slab_thickness", t),
-            (ZoneSupport::Solid, Some(_)) => {
+            (ZoneSupport::Solid | ZoneSupport::None, Some(_)) => {
                 s.fail(
                     "slab_thickness",
                     "толщина бывает только у support = \"slab\"",
                 );
             }
-            (ZoneSupport::Solid, None) => {}
+            (ZoneSupport::Solid | ZoneSupport::None, None) => {}
         }
     }
     for (i, st) in raw.outdoor.stairs.iter().enumerate() {

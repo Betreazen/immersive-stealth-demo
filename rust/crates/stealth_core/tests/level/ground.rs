@@ -107,6 +107,42 @@ fn slab_with_thickness_passes() {
     assert_valid(&raw);
 }
 
+/// Зона `none` (пол строит здание или блок) читается из файла и проходит проверку.
+#[test]
+fn zone_with_no_support_loads() {
+    let dir = copy_fixture("minimal");
+    edit(&dir, "outdoor.toml", |t| {
+        let from = "kind = \"wall\"\nsupport = \"solid\"";
+        assert!(t.contains(from), "в фикстуре нет зоны стены");
+        t.replacen(from, "kind = \"wall\"\nsupport = \"none\"", 1)
+    });
+    let data = LevelData::load(&dir, &tuning()).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(data.raw().outdoor.zones[1].support, ZoneSupport::None);
+}
+
+#[test]
+fn zone_with_no_support_and_thickness_is_refused() {
+    let mut raw = minimal();
+    raw.outdoor.zones[1].support = ZoneSupport::None;
+    raw.outdoor.zones[1].slab_thickness = Some(0.4);
+    assert_problem(&raw, &["zones[1]", "wall_top", "slab_thickness", "slab"]);
+}
+
+/// `zone_at` и `surface_at` отвечают по зоне `none` так же, как по любой другой.
+#[test]
+fn zone_with_no_support_answers_queries() {
+    let mut raw = minimal();
+    raw.outdoor.zones[1].support = ZoneSupport::None;
+    raw.outdoor.zones[1].surface = stealth_core::level::Surface::Slate;
+    let data = LevelData::from_raw(raw, &tuning()).unwrap_or_else(|e| panic!("{e}"));
+    let top = Vec3::new(20.5, 4.0, 5.0);
+    assert_eq!(data.zone_at(top).map(|z| z.id.as_str()), Some("wall_top"));
+    assert_eq!(
+        data.surface_at(top),
+        Some(stealth_core::level::Surface::Slate)
+    );
+}
+
 /// Терраса на 4,5 над аркадой на 0 — один и тот же прямоугольник; `zone_at` различает их по высоте.
 #[test]
 fn terrace_over_arcade_in_one_rect_is_told_apart_by_height() {
