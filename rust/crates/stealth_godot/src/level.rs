@@ -2,7 +2,7 @@
 //!
 //! Загрузка и проверка — в ядре (`stealth_core::level`). Здесь только перевод: файлы папки читаются
 //! через `FileAccess` (как настройки, `config.rs`) и передаются ядру текстами, ошибки →
-//! `PackedStringArray`, всё дерево данных → `Dictionary` одной общей функцией (serde →
+//! `PackedStringArray`, всё дерево данных → `Dictionary` общим переводом `variant_convert` (serde →
 //! `toml::Value` → `Variant`), без ручных «видов» на каждое поле.
 
 use std::collections::BTreeMap;
@@ -14,6 +14,7 @@ use stealth_core::level::{self as core_level, BUILDINGS_DIR, LEVEL_FILES, Surfac
 
 use crate::config::GameConfig;
 use crate::convert::to_vec3;
+use crate::variant_convert::to_variant;
 
 /// Данные уровня: результат загрузки папки `game/data/levels/<id>/` с проверкой.
 #[derive(GodotClass)]
@@ -107,31 +108,6 @@ fn surface_name(surface: Surface) -> &'static str {
         Surface::Slate => "slate",
         Surface::Water => "water",
         Surface::Carpet => "carpet",
-    }
-}
-
-/// Общий перевод значения TOML в `Variant`: таблица → `Dictionary`, массив → `Array`.
-fn to_variant(value: &toml::Value) -> Variant {
-    match value {
-        toml::Value::String(s) => s.to_variant(),
-        toml::Value::Integer(i) => i.to_variant(),
-        toml::Value::Float(f) => f.to_variant(),
-        toml::Value::Boolean(b) => b.to_variant(),
-        toml::Value::Datetime(d) => d.to_string().to_variant(),
-        toml::Value::Array(items) => {
-            let mut array = VarArray::new();
-            for item in items {
-                array.push(&to_variant(item));
-            }
-            array.to_variant()
-        }
-        toml::Value::Table(table) => {
-            let mut dict = VarDictionary::new();
-            for (key, item) in table {
-                dict.set(key.as_str(), &to_variant(item));
-            }
-            dict.to_variant()
-        }
     }
 }
 
